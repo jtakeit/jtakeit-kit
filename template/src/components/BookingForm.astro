@@ -55,6 +55,8 @@ interface Named {
   per?: 'booking' | 'person';
   /** A heading the services are listed under, where the catalogue groups them: the words (an option's label, a category's title), not the stored value — `site.groupsOf` resolves them. */
   group?: string;
+  /** Which option of one service it is («до 2ї довжини»): services of one title in one run are one service, its options under it (jtakeit-core wiki/126). */
+  variant?: string;
   /** For a resource: the services they perform, by slug — the form greys the others out once they are chosen. */
   does?: string[];
   /** The language of `title` where it is not the page's: the original's words, nobody having translated them (`entry.fields.lang('title')`). */
@@ -97,6 +99,23 @@ const { services, resources = [], locale, daysAhead = 30, combine = false, curre
 const from = site.settings('bookings').from()['data-jtk-from'] ?? '';
 const form = bookingForm({ services, resources, locale, daysAhead, combine, currency, scale, kind, open, ui, api: under('/api/'), from });
 const w = form.words;
+
+// A long list's arrangement (jtakeit-core wiki/126), drawn here rather than
+// by the kit's form, so a site on any kit has it: an option's line says its
+// service, and a run's rows are its services, the options of one under it.
+// More than eight under two headings or more is a heading at a time.
+type Item = (typeof form.runs)[number]['items'][number] & { variant?: string };
+const runs = form.runs.map((run) => {
+  const items = (run.items as Item[]).map((one) => (one.variant ? { ...one, label: one.label.replace(one.title, `${one.title} · ${one.variant}`) } : one));
+  const rows: { title: string; lang?: string; items: Item[] }[] = [];
+  for (const one of items) {
+    const same = one.variant ? rows.find((row) => row.items[0].variant && row.title.trim().toLowerCase() === one.title.trim().toLowerCase()) : undefined;
+    if (same) same.items.push(one);
+    else rows.push({ title: one.title, lang: one.lang, items: [one] });
+  }
+  return { ...run, items, rows };
+});
+const folded = runs.filter((run) => run.group !== '').length > 1 && services.length > 8;
 ---
 
 <jtk-booking data-measure={measureOf(surface)}>
@@ -121,25 +140,53 @@ const w = form.words;
         ) : form.combine ? (
           <fieldset class="services" data-services>
             <legend class="label" data-say="services">{w.services}</legend>
-            {form.runs.map((run, i) => (
-              <div class="run" role={run.group ? 'group' : undefined} aria-labelledby={run.group ? `booking-run-${i}` : undefined}>
-                {run.group && <p class="run-title" id={`booking-run-${i}`}>{run.group}</p>}
-                {run.items.map((one) => (
-                  <label class="service" data-service-row>
-                    <input type="checkbox" name="service" value={one.slug} data-takes={one.takes ?? 0} data-costs={one.costs ?? 0} data-per={one.per === 'person' ? 'person' : undefined} />
-                    <span class="service-name" data-service-name lang={one.lang}>{one.title}</span>
-                    <span class="service-meta">{one.meta}</span>
-                  </label>
-                ))}
-              </div>
-            ))}
+            {runs.map((run, i) => {
+              /* A long list under several headings is a heading at a time:
+                 each run a disclosure, closed until the visitor opens it —
+                 the extra step (jtakeit-core wiki/126). A service with
+                 options is its name, its options under it, each its own
+                 box: the diary books an option by its slug. */
+              const Run = folded && run.group ? 'details' : 'div';
+              const box = (one: (typeof run.items)[number]) => (
+                <input type="checkbox" name="service" value={one.slug} data-takes={one.takes ?? 0} data-costs={one.costs ?? 0} data-per={one.per === 'person' ? 'person' : undefined} />
+              );
+              return (
+                <Run class:list={['run', { 'run--fold': Run === 'details' }]} role={run.group && Run === 'div' ? 'group' : undefined} aria-labelledby={run.group && Run === 'div' ? `booking-run-${i}` : undefined} data-run>
+                  {run.group && (Run === 'details'
+                    ? <summary class="run-title" id={`booking-run-${i}`}>{run.group}<span class="run-count">{run.items.length}</span></summary>
+                    : <p class="run-title" id={`booking-run-${i}`}>{run.group}</p>)}
+                  {run.rows.map((row) =>
+                    row.items.length > 1 ? (
+                      <div class="options" role="group" aria-label={row.title}>
+                        <p class="options-name" lang={row.lang}>{row.title}</p>
+                        {row.items.map((one) => (
+                          <label class="service service--option" data-service-row>
+                            {box(one)}
+                            <span class="service-name" data-service-name lang={one.lang}><span class="quiet-name">{one.title} · </span>{one.variant}</span>
+                            <span class="service-meta">{one.meta}</span>
+                          </label>
+                        ))}
+                      </div>
+                    ) : (
+                      row.items.map((one) => (
+                        <label class="service" data-service-row>
+                          {box(one)}
+                          <span class="service-name" data-service-name lang={one.lang}>{one.variant ? `${one.title} · ${one.variant}` : one.title}</span>
+                          <span class="service-meta">{one.meta}</span>
+                        </label>
+                      ))
+                    ),
+                  )}
+                </Run>
+              );
+            })}
             <p class="total" data-total hidden />
           </fieldset>
         ) : (
           <>
             <label class="label" for="booking-service" data-say="service">{w.service}</label>
             <select class="input" id="booking-service" name="service" required>
-              {form.runs.map((run) =>
+              {runs.map((run) =>
                 run.group ? (
                   <optgroup label={run.group}>
                     {run.items.map((one) => <option value={one.slug} data-name={one.title} lang={one.lang}>{one.label}</option>)}
@@ -380,6 +427,55 @@ const w = form.words;
   }
   .service-name {
     flex: 1;
+  }
+  /* A long list a heading at a time (wiki/126): the heading a row to tap, its count beside it. */
+  .run--fold {
+    border-bottom: 1px solid var(--line);
+  }
+  .run--fold > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.85rem 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  .run--fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .run--fold > summary::after {
+    content: '';
+    margin-left: auto;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform var(--dur, 0.2s) var(--ease, ease);
+  }
+  .run--fold[open] > summary::after {
+    transform: rotate(-135deg);
+  }
+  .run-count {
+    color: var(--ink-quiet);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  /* A service's options under its name. */
+  .options-name {
+    margin: 0.75rem 0 0.1rem;
+    font-weight: 500;
+  }
+  .service--option {
+    padding-left: 0.75rem;
+  }
+  .quiet-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .service-meta {
     margin-left: auto;

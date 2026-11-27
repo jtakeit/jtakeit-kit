@@ -68,15 +68,40 @@ const lang = langOf(locale).slice(0, 2);
 // English (nails_byfede_, 27 November 2026).
 const formLocale = LOCALES.includes(lang) ? lang : 'en';
 const bookable = all.filter((entry) => typeof entry.fields.value('takes') === 'number');
+// The list under its groups where it has them, a group at a time; a service
+// with options one card, its options on it (jtakeit-core wiki/126).
+const runs = site.groupsOf('services', shown, locale) ?? [{ entries: shown }];
+const grouped = runs.filter((run) => run.heading !== undefined).length > 1;
+type Entry = (typeof shown)[number];
+const cardsOf = (list: Entry[]) => {
+  const out: { title: string; options: boolean; entries: Entry[] }[] = [];
+  for (const entry of list) {
+    const title = String(entry.fields.value('title') ?? '').trim().toLowerCase();
+    const option = entry.fields.text('variant') !== '';
+    const same = option ? out.find((card) => card.options && card.title === title) : undefined;
+    if (same) same.entries.push(entry);
+    else out.push({ title, options: option, entries: [entry] });
+  }
+  return out;
+};
+const cards = runs.flatMap((run, at) => cardsOf(run.entries).map((card) => ({ ...card, run: at })));
+// The name's size by its length, between the largest and the smallest, and
+// three lines at most: every card one size (the owner, 27 November 2026).
+const sizeOf = (title: string) => (title.length <= 24 ? 'l' : title.length <= 48 ? 'm' : 's');
+const formRuns = site.groupsOf('services', bookable, locale) ?? [{ entries: bookable }];
 const form = booksHere
   ? {
-      services: bookable.map((entry) => ({
-        slug: entry.baseSlug,
-        title: String(entry.fields.value('title') ?? entry.slug),
-        lang: entry.fields.lang('title').lang,
-        takes: entry.fields.value('takes') as number,
-        costs: entry.fields.minor('costs'),
-      })),
+      services: formRuns.flatMap((run) =>
+        run.entries.map((entry) => ({
+          slug: entry.baseSlug,
+          title: String(entry.fields.value('title') ?? entry.slug),
+          lang: entry.fields.lang('title').lang,
+          takes: entry.fields.value('takes') as number,
+          costs: entry.fields.minor('costs'),
+          group: run.heading?.text,
+          variant: entry.fields.text('variant') || undefined,
+        })),
+      ),
       resources: bookings?.resources
         ? site.entries(bookings.resources, { locale }).map((entry) => ({
             slug: entry.baseSlug,
@@ -108,25 +133,56 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     <RailArrows for="services-rail" locale={locale} />
     </div>
 
+    {
+      grouped && (
+        <div class="menu__groups" role="tablist" data-groups data-reveal="float">
+          {runs.map((run, at) => (
+            <button type="button" role="tab" class="menu__group" aria-selected={at === 0 ? 'true' : 'false'} data-group={at} {...(run.heading?.at ?? {})}>
+              {run.heading?.text ?? '…'}
+            </button>
+          ))}
+        </div>
+      )
+    }
+
     <div class="menu__rail" id="services-rail" data-rail data-reveal="float">
     <ul class="menu__cards" data-rail-track>
       {
-        shown.map((entry) => {
+        cards.map((card) => {
+          const entry = card.entries[0];
           const { fields } = entry;
           const photo = fields.picture('photo');
           const takes = fields.value('takes');
-          const costs = fields.value('costs');
+          const options = card.entries.length > 1 ? card.entries : [];
+          // A service with options says the least of them, «from» where they differ.
+          const minors = options.map((one) => one.fields.minor('costs')).filter((one): one is number => typeof one === 'number');
+          const costs = options.length > 0 && minors.length > 0 ? { minor: Math.min(...minors), from: new Set(minors).size > 1 } : fields.value('costs');
           const canBook = form !== undefined && typeof takes === 'number';
+          const title = fields.text('title');
+          const named = options.length === 0 && fields.text('variant') ? `${title} · ${fields.text('variant')}` : title;
           return (
-            <li class="menu__card" id={rowId(entry) || undefined}>
+            <li class="menu__card" id={rowId(entry) || undefined} data-run={card.run} hidden={grouped && card.run !== 0 ? true : undefined}>
               {photo.src && (
                 <Shot name={photo.src} alt={photo.alt} lang={photo.lang} path={photo['data-jtk-path']} focus={photo.focus} ratio="4 / 3" class="menu__shot" width={640} sizes="(min-width: 60rem) 22rem, (min-width: 40rem) 45vw, 88vw" />
               )}
               <div class="menu__body">
                 <div class="menu__top">
-                  {fields.text('title') && <RowTitle class="menu__title" {...{ ...fields.at('title'), ...fields.lang('title') }}>{fields.text('title')}</RowTitle>}
-                  {costs !== undefined && <span class="menu__price" {...fields.at('costs')}>{site.money(costs, locale)}</span>}
+                  {title && <RowTitle class="menu__title" data-size={sizeOf(named)} title={named} {...{ ...fields.at('title'), ...fields.lang('title') }}>{named}</RowTitle>}
+                  {costs !== undefined && <span class="menu__price" {...(options.length > 0 ? {} : fields.at('costs'))}>{site.money(costs, locale)}</span>}
                 </div>
+                {
+                  options.length > 0 && (
+                    <ul class="menu__options">
+                      {options.slice(0, 4).map((one) => (
+                        <li>
+                          <span class="menu__option" {...one.fields.at('variant')}>{one.fields.text('variant')}</span>
+                          <span class="menu__option-price" {...one.fields.at('costs')}>{site.money(one.fields.value('costs'), locale)}</span>
+                        </li>
+                      ))}
+                      {options.length > 4 && <li class="menu__option-more">+{options.length - 4}</li>}
+                    </ul>
+                  )
+                }
                 {fields.text('about') && <p class="menu__about" {...{ ...fields.at('about'), ...fields.lang('about') }}>{fields.text('about')}</p>}
                 <div class="menu__foot">
                   {typeof takes === 'number' && (
@@ -301,9 +357,94 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     gap: 1rem;
   }
 
+  /* Every card one size: the name's size by its length, three lines at most,
+     the rest cut — the editor shows it whole (the owner, 27 November 2026). */
   .menu__title {
     font-size: var(--step-2);
     line-height: 1.1;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    min-block-size: calc(3 * 1.1em);
+  }
+
+  .menu__title[data-size='m'] {
+    font-size: var(--step-1);
+  }
+
+  .menu__title[data-size='s'] {
+    font-size: var(--step-0);
+    line-height: 1.2;
+    min-block-size: calc(3 * 1.2em);
+  }
+
+  .menu__about {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+
+  /* A service's options on its card, at most four, the rest counted. */
+  .menu__options {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--step--1, 0.875rem);
+    color: var(--ink-quiet);
+  }
+
+  .menu__options li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .menu__option {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .menu__option-price {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The groups, a row of chips above the cards: one group at a time. */
+  .menu__groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-end: clamp(1.25rem, 2.5vw, 2rem);
+  }
+
+  .menu__group {
+    padding: 0.5rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--step--1, 0.9375rem);
+    cursor: pointer;
+    transition: background 200ms var(--ease-out), color 200ms var(--ease-out);
+  }
+
+  .menu__group[aria-selected='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+
+  .menu__card[hidden] {
+    display: none;
   }
 
   .menu__price {
@@ -442,6 +583,17 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
   import { rails } from '../site/rail';
   rails();
 
+  // The groups: a chip shows its cards, the others hidden, the row back at its start.
+  document.addEventListener('click', (event) => {
+    const chip = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-groups] [data-group]');
+    if (!chip) return;
+    const section = chip.closest('.menu');
+    if (!section) return;
+    for (const one of section.querySelectorAll<HTMLButtonElement>('[data-group]')) one.setAttribute('aria-selected', one === chip ? 'true' : 'false');
+    for (const card of section.querySelectorAll<HTMLElement>('.menu__card[data-run]')) card.hidden = card.dataset.run !== chip.dataset.group;
+    section.querySelector<HTMLElement>('[data-rail-track]')?.scrollTo({ left: 0 });
+  });
+
   // Delegated: one listener for every card's «Book».
   document.addEventListener('click', (event) => {
     const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[data-choose]');
@@ -453,6 +605,8 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
       if (!form || !slug) return;
       const select = form.querySelector<HTMLSelectElement>('select[name="service"]');
       const box = form.querySelector<HTMLInputElement>(`input[name="service"][value="${CSS.escape(slug)}"]`);
+      // A long list's group is a disclosure: open the one it is in.
+      box?.closest('details')?.setAttribute('open', '');
       if (select && [...select.options].some((one) => one.value === slug)) {
         select.value = slug;
         select.dispatchEvent(new Event('change', { bubbles: true }));

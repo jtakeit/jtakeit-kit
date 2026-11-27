@@ -379,7 +379,7 @@ try {
     }
     const tables = json(example, 'jtk/schema.json');
     if (JSON.stringify(tables.shared) !== '["contacts","header","hours","footer"]') fail(`9 · the shared text is not the example's: ${JSON.stringify(tables.shared)}`);
-    if (JSON.stringify(tables.collections.map((one) => one.name)) !== '["services","team"]') fail(`9 · the collections are not the example's two: ${JSON.stringify(tables.collections.map((one) => one.name))}`);
+    if (JSON.stringify(tables.collections.map((one) => one.name)) !== '["services","categories","team"]') fail(`9 · the collections are not the example's three (the price list's groups, wiki/126): ${JSON.stringify(tables.collections.map((one) => one.name))}`);
     if (json(example, 'jtk/design.json').look !== 'brumy') fail('9 · jtk/design.json does not say the look');
     const home = json(example, 'jtk/pages/index.json');
     const order = home.blocks.map((one) => one.type).join();

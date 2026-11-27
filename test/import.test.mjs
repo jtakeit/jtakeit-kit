@@ -1153,7 +1153,7 @@ test('the command in the site\'s own directory, a .gitignore that has the line a
   const other = freshSite();
   const wrongCollection = run(other.site, other.dir, sheet, { ...mapping, collection: 'wares' });
   assert.equal(wrongCollection.status, 1, said(wrongCollection));
-  assert.match(wrongCollection.stderr, /has no collection «wares» in jtk\/schema\.json \(its collections: services, team, products\) — `jtk schema` writes/);
+  assert.match(wrongCollection.stderr, /has no collection «wares» in jtk\/schema\.json \(its collections: services, categories, team, products\) — `jtk schema` writes/);
 
   // An entry the sheet is matched to that has no id is refused with the sheet's row and column.
   const idless = freshSite();
