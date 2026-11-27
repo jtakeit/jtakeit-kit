@@ -162,8 +162,17 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
           const takes = fields.value('takes');
           const options = card.entries.length > 1 ? card.entries : [];
           // A service with options says the least of them, «from» where they differ.
-          const minors = options.map((one) => one.fields.minor('costs')).filter((one): one is number => typeof one === 'number');
-          const costs = options.length > 0 && minors.length > 0 ? { minor: Math.min(...minors), from: new Set(minors).size > 1 } : fields.value('costs');
+          // The amount itself, «from» or not: `fields.minor` leaves a «from»
+          // price out (the form's running total), and the least of the
+          // options was the dearest one's (kv.nails.kv, 27 November 2026).
+          const amountOf = (one: Entry): number | undefined => {
+            const value = one.fields.value('costs');
+            const amount = typeof value === 'object' && value !== null ? (value as { minor?: unknown }).minor : value;
+            return typeof amount === 'number' ? amount : undefined;
+          };
+          const minors = options.map(amountOf).filter((one): one is number => typeof one === 'number');
+          const saysFrom = options.some((one) => (one.fields.value('costs') as { from?: unknown } | undefined)?.from === true);
+          const costs = options.length > 0 && minors.length > 0 ? { minor: Math.min(...minors), from: new Set(minors).size > 1 || saysFrom } : fields.value('costs');
           const canBook = form !== undefined && typeof takes === 'number';
           const title = fields.text('title');
           const named = options.length === 0 && fields.text('variant') ? `${title} · ${fields.text('variant')}` : title;
