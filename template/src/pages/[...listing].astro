@@ -127,6 +127,12 @@ const length = (minutes: number): string => lengthOf(minutes, locale);
 /** A picture's file: a key in the studio's bucket the build downloaded, or a photograph this repository ships. */
 const fileOf = (src: string): ImageMetadata | undefined => (isUpload(src) ? uploaded(src) : photo(src));
 
+/** A price the door's `minor` leaves out — `{ minor, from: true }` — as the form's rows say it. */
+const shownCosts = (value: unknown): { amount?: number; from?: boolean } => {
+  if (typeof value !== 'object' || value === null) return {};
+  const { minor, from } = value as { minor?: unknown; from?: unknown };
+  return typeof minor === 'number' ? { amount: minor, from: from === true } : {};
+};
 const bookings = site.rolesOf('bookings');
 const sells = bookings?.services === collection.name;
 const form = sells
@@ -148,6 +154,9 @@ const form = sells
             // In whole minor units, whichever contract stored it (the door's
             // `minor`): contract 3's price is `{ minor }`, not a number.
             costs: entry.fields.minor('costs'),
+            // The price as the list says it where `costs` cannot: a «from» price is
+            // no amount to add up, so `minor` leaves it out — the form's rows show it.
+            ...shownCosts(entry.fields.value('costs')),
             group: run.heading?.text,
             // Which option of one service it is: the form lists the options under its name (wiki/126).
             variant: entry.fields.text('variant') || undefined,

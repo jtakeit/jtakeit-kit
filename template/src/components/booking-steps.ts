@@ -330,9 +330,20 @@ function attach(form: HTMLFormElement): void {
     const c = choice();
     const pressed = slots.querySelector<HTMLElement>('[data-slot][aria-pressed="true"]');
     const date = parse(day.value);
-    const at = pressed && date ? `${dayShort(date)}, ${to24((pressed.textContent ?? '').split('·')[0].trim())}` : '';
+    // Whom, where the visitor chose somebody by name.
+    const r = resource?.value ?? '';
+    const whom = r && !r.startsWith('class:') && !r.startsWith('empty:') ? resource?.options[resource.selectedIndex]?.textContent?.trim() ?? '' : '';
+    const at = pressed && date ? [`${dayShort(date)}, ${to24((pressed.textContent ?? '').split('·')[0].trim())}`, whom].filter(Boolean).join(' · ') : '';
     const line = c ? [c.name, c.price].filter(Boolean).join(' · ') : '';
-    if (what) what.textContent = line;
+    if (what) {
+      // The name and the price apart, so a long name is cut and the price is not.
+      const name = what.querySelector('[data-bk-what-name]');
+      const price = what.querySelector('[data-bk-what-price]');
+      if (name && price) {
+        name.textContent = c?.name ?? '';
+        price.textContent = c?.price ?? '';
+      } else what.textContent = line;
+    }
     if (when) {
       when.textContent = at;
       when.hidden = at === '';
@@ -516,14 +527,15 @@ function attach(form: HTMLFormElement): void {
     opener.setAttribute('aria-expanded', String(open));
     list.hidden = !open;
   };
+  // A service with options opens them in place — rows to tap, or a checklist's boxes.
+  $('[data-bp-services]')?.addEventListener('click', (event) => {
+    const opener = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-pick-open]') : null;
+    if (!opener) return;
+    expand(opener.closest('[data-pick-row]'), opener.getAttribute('aria-expanded') !== 'true');
+  });
   picks?.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    const opener = target?.closest<HTMLButtonElement>('[data-pick-open]');
-    if (opener) {
-      const row = opener.closest('[data-pick-row]');
-      expand(row, opener.getAttribute('aria-expanded') !== 'true');
-      return;
-    }
+    if (target?.closest('[data-pick-open]')) return;
     const button = target?.closest<HTMLButtonElement>('button[data-pick]');
     if (!button || button.disabled || !select) return;
     const slug = button.dataset.pick ?? '';
@@ -537,6 +549,14 @@ function attach(form: HTMLFormElement): void {
     setTimeout(() => { if (step === 'service') go('time'); }, reduced() ? 0 : 180);
   });
   for (const box of boxes) box.addEventListener('change', say);
+  // A checklist's service with options says one of them is ticked, closed or open.
+  const markRows = () => {
+    if (select) return;
+    for (const row of form.querySelectorAll<HTMLElement>('[data-pick-row]')) {
+      row.toggleAttribute('data-has-chosen', Boolean(row.querySelector('input[name="service"]:checked')));
+    }
+  };
+  for (const box of boxes) box.addEventListener('change', markRows);
 
   // The tabs: a press scrolls to its group; the scroll says which is current.
   const tabs = $$<HTMLButtonElement>('[data-bk-tab]');
@@ -831,14 +851,8 @@ function attach(form: HTMLFormElement): void {
     if (to) setDay(to, true);
   });
 
-  // A time: shown pressed a quarter second, then on to the details.
-  slots.addEventListener('click', (event) => {
-    const pill = (event.target as Element).closest<HTMLElement>('[data-slot]');
-    if (!pill || !event.isTrusted) return;
-    setTimeout(() => {
-      if (step === 'time' && pill.getAttribute('aria-pressed') === 'true') go('details');
-    }, reduced() ? 0 : 250);
-  });
+  // A time stays chosen on the screen; «Next» in the bar goes on (the owner,
+  // 27 November 2026: a time that jumped to the details by itself surprised).
   form.addEventListener('slotchange', (event) => {
     const detail = (event as CustomEvent<{ start: string; ends: string | null } | null>).detail;
     slot = detail ? { start: detail.start, ends: detail.ends } : null;

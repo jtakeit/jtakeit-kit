@@ -55,6 +55,12 @@ const headed = block.text('eyebrow') || block.text('title') || block.text('lead'
 const RowTitle = block.text('title') ? 'h3' : 'h2';
 
 // ── the booking form, where the diary books ─────────────────────────────────
+/** A price the door's `minor` leaves out — `{ minor, from: true }` — as the form's rows say it. */
+const shownCosts = (value: unknown): { amount?: number; from?: boolean } => {
+  if (typeof value !== 'object' || value === null) return {};
+  const { minor, from } = value as { minor?: unknown; from?: unknown };
+  return typeof minor === 'number' ? { amount: minor, from: from === true } : {};
+};
 const bookings = site.rolesOf('bookings');
 const settings = site.module('bookings');
 const sells = bookings?.services === 'services';
@@ -108,6 +114,9 @@ const form = booksHere
           lang: entry.fields.lang('title').lang,
           takes: entry.fields.value('takes') as number,
           costs: entry.fields.minor('costs'),
+          // The price as the list says it where `costs` cannot: a «from» price is
+          // no amount to add up, so `minor` leaves it out — the form's rows show it.
+          ...shownCosts(entry.fields.value('costs')),
           group: run.heading?.text,
           variant: entry.fields.text('variant') || undefined,
         })),

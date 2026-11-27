@@ -60,6 +60,7 @@ import { under } from '../lib/under';
 import { withLocale } from '../lib/locale';
 import { measureOf, type Surface } from '../lib/measure';
 import { money } from '@jtakeit/kit/money';
+import { lasting } from '@jtakeit/kit/booking/words';
 import { STEP_WORDS, type FlowFacts } from './booking-steps';
 
 interface Named {
@@ -68,6 +69,14 @@ interface Named {
   /** Minutes and minor units, for the running total when several are picked. */
   takes?: number;
   costs?: number;
+  /**
+   * The price as the list says it, where `costs` cannot: a «from» price
+   * (`{ minor, from: true }`) is no amount to add up, so the door's `minor`
+   * leaves it out of `costs` — and the rows said «1 год» and nothing else
+   * (KV Nails, 27 November 2026). `amount` in minor units, `from` its «from».
+   */
+  amount?: number;
+  from?: boolean;
   /** A price by the hour of the week instead of `costs` (rows of day, from, until, costs): the list says «from …», the price is the slot's. */
   rates?: { day: string; from: number; until: number; costs: number }[];
   /** `'person'` for a price times the party — a class per place, shoes. */
@@ -127,9 +136,18 @@ const w = form.words;
 // A long list's arrangement (jtakeit-core wiki/126), drawn here rather than
 // by the kit's form, so a site on any kit has it: an option's line says its
 // service, and a run's rows are its services, the options of one under it.
-type Item = (typeof form.runs)[number]['items'][number] & { variant?: string };
+type Item = (typeof form.runs)[number]['items'][number] & { variant?: string; amount?: number; from?: boolean };
+// A price the kit's line leaves out — a «from» price — said beside the length
+// as the kit says the others: «1 год · від 1 200 ₴».
+const shownPrice = (one: Item): string => (!one.costs && one.amount ? `${one.from ? `${w.from} ` : ''}${money(one.amount, currency, form.lang)}` : '');
+const withPrice = (one: Item): Item => {
+  const said = shownPrice(one);
+  if (!said) return one;
+  const meta = [one.takes ? lasting(one.takes, w) : '', said, one.per === 'person' ? w.perPerson : ''].filter(Boolean).join(' · ');
+  return { ...one, meta, label: `${one.title} · ${meta}` };
+};
 const runs = form.runs.map((run) => {
-  const items = (run.items as Item[]).map((one) => (one.variant ? { ...one, label: one.label.replace(one.title, `${one.title} · ${one.variant}`) } : one));
+  const items = (run.items as Item[]).map(withPrice).map((one) => (one.variant ? { ...one, label: one.label.replace(one.title, `${one.title} · ${one.variant}`) } : one));
   const rows: { title: string; lang?: string; items: Item[] }[] = [];
   for (const one of items) {
     const same = one.variant ? rows.find((row) => row.items[0].variant && row.title.trim().toLowerCase() === one.title.trim().toLowerCase()) : undefined;
@@ -149,12 +167,16 @@ const said = STEP_WORDS[lang];
 // A price as the bar says it, beside the name: «CHF 55», «ab CHF 60» for a
 // price by the hour of the week (its least).
 const leastRate = (one: Named): number => (one.rates ?? []).reduce((least, row) => (row.costs > 0 && (least === 0 || row.costs < least) ? row.costs : least), 0);
-const priceOf = (one: Named): string => (one.costs ? money(one.costs, currency, form.lang) : leastRate(one) ? `${w.from} ${money(leastRate(one), currency, form.lang)}` : '');
+const priceOf = (one: Named): string =>
+  one.costs ? money(one.costs, currency, form.lang)
+  : one.amount ? `${one.from ? `${w.from} ` : ''}${money(one.amount, currency, form.lang)}`
+  : leastRate(one) ? `${w.from} ${money(leastRate(one), currency, form.lang)}` : '';
 // A service with options says the least of them, «ab» where they differ.
 const leastOf = (items: Named[]): string => {
-  const minors = items.map((one) => one.costs ?? 0).filter((one) => one > 0);
+  const minors = items.map((one) => one.costs || one.amount || 0).filter((one) => one > 0);
   if (minors.length === 0) return '';
-  return `${new Set(minors).size > 1 ? `${w.from} ` : ''}${money(Math.min(...minors), currency, form.lang)}`;
+  const from = new Set(minors).size > 1 || items.some((one) => !one.costs && one.from);
+  return `${from ? `${w.from} ` : ''}${money(Math.min(...minors), currency, form.lang)}`;
 };
 const optionsOf = (n: number): string => `${n} ${(said.options as Record<string, string>)[new Intl.PluralRules(lang).select(n)] ?? said.options.other}`;
 // The name a summary says for an option: its service and the option, «Neumodellage · Lang».
@@ -259,9 +281,9 @@ const Sheet = flow ? 'dialog' : 'div';
           form.one ? (
             <>
               <p class="label" data-say="service">{w.service}</p>
-              <p class="one" data-service-one data-pick-price={priceOf(form.one)} data-pick-costs={form.one.costs ?? 0} data-pick-takes={form.one.takes ?? 0}>
+              <p class="one" data-service-one data-pick-price={priceOf(form.one as Named)} data-pick-costs={form.one.costs ?? 0} data-pick-takes={form.one.takes ?? 0}>
                 <span data-service-name lang={form.one.lang}>{form.one.title}</span>
-                {form.one.meta && <span class="service-meta"> · {form.one.meta}</span>}
+                {withPrice(form.one as Item).meta && <span class="service-meta"> · {withPrice(form.one as Item).meta}</span>}
               </p>
               <input type="hidden" name="service" value={form.one.slug} />
             </>
@@ -271,17 +293,40 @@ const Sheet = flow ? 'dialog' : 'div';
               {runs.map((run, i) => (
                 <section class="run" data-run data-bk-run={i} aria-labelledby={run.group ? `booking-run-${i}` : undefined}>
                   {run.group && <h3 class="run-title" id={`booking-run-${i}`}>{run.group}</h3>}
-                  {run.rows.map((row) =>
-                    row.items.map((one) => (
-                      <label class:list={['service', { 'service--option': row.items.length > 1 }]} data-service-row data-search={searchOf(one)}>
+                  {run.rows.map((row, r) => {
+                    const box = (one: Item, name: string, quiet = '') => (
+                      <label class:list={['service', { 'service--option': row.items.length > 1 }]} data-service-row data-search={quiet ? undefined : searchOf(one)}>
                         <input type="checkbox" name="service" value={one.slug} data-takes={one.takes ?? 0} data-costs={one.costs ?? 0} data-per={one.per === 'person' ? 'person' : undefined} data-pick-name={nameOf(one)} data-pick-price={priceOf(one)} />
                         <span class="service-text">
-                          <span class="service-name" data-service-name lang={one.lang}>{nameOf(one)}</span>
+                          <span class="service-name" data-service-name lang={one.lang}>{quiet && <span class="quiet-name">{quiet} · </span>}{name}</span>
                           <span class="service-meta">{one.meta}</span>
                         </span>
                       </label>
-                    )),
-                  )}
+                    );
+                    /* A service with options: one row that opens on them in
+                       place, in the flow; the options under its name in the
+                       form in place, which has no script to open them. */
+                    if (row.items.length < 2) return row.items.map((one) => box(one, nameOf(one)));
+                    return flow ? (
+                      <div class="pick-row" data-pick-row data-search={[row.title, ...row.items.map((one) => one.variant ?? '')].join(' ')} data-search-name={row.title}>
+                        <button type="button" class="pick pick--parent" aria-expanded="false" aria-controls={`booking-box-${i}-${r}`} data-pick-open>
+                          <span class="pick-text">
+                            <span class="pick-name" lang={row.lang}>{row.title}</span>
+                            <span class="pick-meta">{[leastOf(row.items), optionsOf(row.items.length)].filter(Boolean).join(' · ')}</span>
+                          </span>
+                          <svg class="pick-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                        </button>
+                        <div class="pick-options" id={`booking-box-${i}-${r}`} role="group" aria-label={row.title} data-pick-options hidden>
+                          {row.items.map((one) => box(one, one.variant ?? one.title, row.title))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div class="options" role="group" aria-label={row.title}>
+                        <p class="options-name" lang={row.lang}>{row.title}</p>
+                        {row.items.map((one) => box(one, one.variant ?? one.title, row.title))}
+                      </div>
+                    );
+                  })}
                 </section>
               ))}
               <p class="total" data-total hidden />
@@ -546,7 +591,7 @@ const Sheet = flow ? 'dialog' : 'div';
         flow && (
           <div class="bar" data-bk-bar data-idle>
             <p class="bar-text">
-              <span class="bar-what" data-bk-what />
+              <span class="bar-what" data-bk-what><span class="bar-name" data-bk-what-name /><span class="bar-price" data-bk-what-price /></span>
               <span class="bar-when" data-bk-when hidden />
             </p>
             <div class="bar-act">
@@ -739,6 +784,19 @@ const Sheet = flow ? 'dialog' : 'div';
   .head-title,
   .launch-title {
     font-variant-numeric: normal;
+  }
+  .options-name {
+    margin: 0.75rem 0 0.1rem;
+    font-weight: 500;
+  }
+  .service--option {
+    padding-inline-start: 0.75rem;
+  }
+  .pick-options .service--option {
+    padding-inline: 0 0.75rem;
+  }
+  .pick-options .service--option:last-child {
+    border-bottom: 0;
   }
   .service-meta {
     color: var(--ink-quiet);
@@ -1090,6 +1148,7 @@ const Sheet = flow ? 'dialog' : 'div';
     display: none;
   }
   .bar-text {
+    flex: 1;
     display: grid;
     min-width: 0;
     margin: 0;
@@ -1099,7 +1158,25 @@ const Sheet = flow ? 'dialog' : 'div';
   .bar:not([data-said]) .bar-text {
     visibility: hidden;
   }
-  .bar-what,
+  /* What on one line, when (and whom) on the next: a long name is cut, its
+     price never — «Зняття, манікюр, покриття… · від 1 650 ₴». */
+  .bar-what {
+    display: flex;
+    min-width: 0;
+  }
+  .bar-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .bar-price {
+    flex: none;
+    white-space: nowrap;
+  }
+  .bar-price:not(:empty)::before {
+    content: '\00a0·\00a0';
+  }
   .bar-when {
     overflow: hidden;
     white-space: nowrap;
@@ -1122,21 +1199,36 @@ const Sheet = flow ? 'dialog' : 'div';
     white-space: nowrap;
     padding-inline: 1.25rem;
   }
-  /* Details: the button says what happens, and may be long — the bar is it. */
-  .form[data-bk-step='details'] .bar-text,
+  /* Details: the choice stays in the bar (the owner, 27 November 2026) — on
+     a phone over the button, which says what happens and is long, the
+     screen's width each; beside it on a desktop. */
+  .form[data-bk-step='details'] .bar {
+    flex-wrap: wrap;
+    row-gap: 0.6rem;
+  }
+  .form[data-bk-step='details'] .bar-text {
+    flex: 1 1 100%;
+  }
+  .form[data-bk-step='details'] .bar-act {
+    flex: 1 1 100%;
+    max-inline-size: none;
+  }
+  .form[data-bk-step='details'] .bar-act .primary {
+    flex: 1;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.2;
+  }
+  /* The answer: it says itself what was booked; «Done» is the bar. */
   .form[data-bk-step='done'] .bar-text {
     display: none;
   }
-  .form[data-bk-step='details'] .bar-act,
   .form[data-bk-step='done'] .bar-act {
     flex: 1;
     max-inline-size: none;
   }
-  .form[data-bk-step='details'] .bar-act .primary,
   .form[data-bk-step='done'] .bar-act .primary {
     flex: 1;
-    white-space: normal;
-    text-align: center;
   }
 
   /* the services: every group open, the tools held at the top */
@@ -1665,12 +1757,24 @@ const Sheet = flow ? 'dialog' : 'div';
     .bar {
       padding: 1rem var(--gutter-x);
     }
-    .form[data-bk-step='details'] .bar-act,
+    .form[data-bk-step='details'] .bar {
+      flex-wrap: nowrap;
+    }
+    .form[data-bk-step='details'] .bar-text {
+      flex: 1 1 auto;
+    }
+    .form[data-bk-step='details'] .bar-act {
+      flex: none;
+      max-inline-size: 60%;
+    }
+    .form[data-bk-step='details'] .bar-act .primary {
+      white-space: nowrap;
+      padding-inline: 1.5rem;
+    }
     .form[data-bk-step='done'] .bar-act {
       flex: none;
       margin-inline-start: auto;
     }
-    .form[data-bk-step='details'] .bar-act .primary,
     .form[data-bk-step='done'] .bar-act .primary {
       flex: none;
       min-inline-size: 14rem;
