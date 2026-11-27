@@ -153,7 +153,7 @@ const folded = runs.filter((run) => run.group !== '').length > 1 && services.len
               return (
                 <Run class:list={['run', { 'run--fold': Run === 'details' }]} role={run.group && Run === 'div' ? 'group' : undefined} aria-labelledby={run.group && Run === 'div' ? `booking-run-${i}` : undefined} data-run>
                   {run.group && (Run === 'details'
-                    ? <summary class="run-title" id={`booking-run-${i}`}>{run.group}<span class="run-count">{run.items.length}</span></summary>
+                    ? <summary class="run-title" id={`booking-run-${i}`}>{run.group}<span class="run-count">{run.rows.length}</span></summary>
                     : <p class="run-title" id={`booking-run-${i}`}>{run.group}</p>)}
                   {run.rows.map((row) =>
                     row.items.length > 1 ? (
@@ -427,6 +427,13 @@ const folded = runs.filter((run) => run.group !== '').length > 1 && services.len
   }
   .service-name {
     flex: 1;
+  }
+  /* A name is words, not figures: the form's tabular figures set its hyphens
+     apart («Gel - Modellage»). */
+  .service-name,
+  .options-name,
+  .run-title {
+    font-variant-numeric: normal;
   }
   /* A long list a heading at a time (wiki/126): the heading a row to tap, its count beside it. */
   .run--fold {
@@ -786,6 +793,53 @@ const folded = runs.filter((run) => run.group !== '').length > 1 && services.len
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--ink-quiet);
+  }
+
+  /* Narrow, a phone's: the month on its line, «More dates» and the arrows
+     under it — the arrows had shrunk to 25 px and the month broke in two —
+     and every row the thumb taps 44 px tall at least. */
+  @container (max-width: 30rem) {
+    .form :global(.booking__days-head) {
+      flex-wrap: wrap;
+      row-gap: 0.5rem;
+    }
+    .form :global(.booking__days-nav) {
+      margin-inline-start: auto;
+    }
+    .form :global(.booking__days-arrow) {
+      flex: none;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+    }
+    .form :global(.booking__days-head .booking__days-more) {
+      min-block-size: 2.75rem;
+      white-space: nowrap;
+    }
+    .run--fold > summary,
+    .service {
+      min-block-size: 2.75rem;
+    }
+    /* A row's name the row's width and its length and price under it: beside
+       each other, «2 Std. · CHF 130» left a long name a third of a phone, five
+       lines high. */
+    .service {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      column-gap: 0.75rem;
+      row-gap: 0.1rem;
+    }
+    .service input {
+      grid-row: 1 / span 3;
+      align-self: center;
+    }
+    .service > :not(input) {
+      grid-column: 2;
+    }
+    .service-meta {
+      margin-left: 0;
+      font-size: 0.875rem;
+      white-space: normal;
+    }
   }
 
   /* Wide: the services on the left, the rest on the right; on the second
