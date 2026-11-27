@@ -680,8 +680,22 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     .menu__groups::-webkit-scrollbar {
       display: none;
     }
+    /*
+     * A swipe a card (the owner, 27 November 2026): the row settles on the
+     * next or the previous card, its edge at the text's, never between two.
+     * The last cards' places must be reachable: with them past the row's end,
+     * their snap points all fell on its end and a swipe back snapped to it
+     * again — the row stuck at its last card on an iPhone. The room after the
+     * last card is what lets it stand at the text's edge too.
+     */
+    .menu__cards {
+      --card: 78vw;
+      scroll-snap-type: x mandatory;
+      padding-inline-end: max(var(--edge), calc(100vw - var(--edge) - var(--card)));
+    }
     .menu__card {
-      flex-basis: 78vw;
+      flex-basis: var(--card);
+      scroll-snap-stop: always;
     }
     .menu__body {
       gap: 0.45rem;
