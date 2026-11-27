@@ -42,6 +42,8 @@ import { bookingForm } from '@jtakeit/kit/booking';
 import { site } from '../lib/site';
 import { under } from '../lib/under';
 import { measureOf, type Surface } from '../lib/measure';
+import { money } from '@jtakeit/kit/money';
+import { STEP_WORDS } from './booking-steps';
 
 interface Named {
   slug: string;
@@ -116,13 +118,39 @@ const runs = form.runs.map((run) => {
   return { ...run, items, rows };
 });
 const folded = runs.filter((run) => run.group !== '').length > 1 && services.length > 8;
+
+// The steps a phone can hold (the owner and the conversion review, 27
+// November 2026): a long list — more than six services, or any heading over
+// them — is three steps, the service, the time, the details, the service a
+// screen of its own; a short one keeps the service and the time on one
+// screen. Drawn by booking-steps.ts over the kit's two steps, where the form
+// has them; a choice of one has no service step at all.
+const rowCount = runs.reduce((sum, run) => sum + run.rows.length, 0);
+const steps = form.attrs['data-ui']?.split(/\s+/).includes('steps') ?? false;
+const flow = !steps ? undefined : !form.one && (rowCount > 6 || runs.some((run) => run.group !== '')) ? 'three' : 'two';
+const lang = (locale.slice(0, 2) in STEP_WORDS ? locale.slice(0, 2) : 'en') as keyof typeof STEP_WORDS;
+const said = STEP_WORDS[lang];
+// A price as the chip and the bar say it, beside the name: «CHF 55», «ab CHF 60»
+// for a price by the hour of the week (its least).
+const leastRate = (one: Named): number => (one.rates ?? []).reduce((least, row) => (row.costs > 0 && (least === 0 || row.costs < least) ? row.costs : least), 0);
+const priceOf = (one: Named): string => (one.costs ? money(one.costs, currency, form.lang) : leastRate(one) ? `${w.from} ${money(leastRate(one), currency, form.lang)}` : '');
+// A service with options says the least of them, «ab» where they differ.
+const leastOf = (items: Named[]): string => {
+  const minors = items.map((one) => one.costs ?? 0).filter((one) => one > 0);
+  if (minors.length === 0) return '';
+  return `${new Set(minors).size > 1 ? `${w.from} ` : ''}${money(Math.min(...minors), currency, form.lang)}`;
+};
+const optionsOf = (n: number): string => `${n} ${(said.options as Record<string, string>)[new Intl.PluralRules(lang).select(n)] ?? said.options.other}`;
+const stepWords = { service: said.service, time: said.time, details: said.details, both: said.both, pickService: w.pickService, services: w.services, change: w.change, next: w.next };
+// The name a summary says for an option: its service and the option, «Neumodellage · Lang».
+const nameOf = (one: Item): string => (one.variant ? `${one.title} · ${one.variant}` : one.title);
 ---
 
 <jtk-booking data-measure={measureOf(surface)}>
-  <form class="form" {...form.attrs}>
+  <form class="form" {...form.attrs} data-flow={flow} data-flow-words={flow ? JSON.stringify(stepWords) : undefined}>
     <noscript><p class="note">{w.noScript}</p></noscript>
 
-    <div class="field" data-field>
+    <div class="field" data-field data-bp-services>
       {
         /* One service is a line and its slug, not a choice of one; several are
            a checklist where they may be combined, one <select> where not —
@@ -148,7 +176,7 @@ const folded = runs.filter((run) => run.group !== '').length > 1 && services.len
                  box: the diary books an option by its slug. */
               const Run = folded && run.group ? 'details' : 'div';
               const box = (one: (typeof run.items)[number]) => (
-                <input type="checkbox" name="service" value={one.slug} data-takes={one.takes ?? 0} data-costs={one.costs ?? 0} data-per={one.per === 'person' ? 'person' : undefined} />
+                <input type="checkbox" name="service" value={one.slug} data-takes={one.takes ?? 0} data-costs={one.costs ?? 0} data-per={one.per === 'person' ? 'person' : undefined} data-pick-name={nameOf(one)} data-pick-price={priceOf(one)} />
               );
               return (
                 <Run class:list={['run', { 'run--fold': Run === 'details' }]} role={run.group && Run === 'div' ? 'group' : undefined} aria-labelledby={run.group && Run === 'div' ? `booking-run-${i}` : undefined} data-run>
@@ -184,18 +212,60 @@ const folded = runs.filter((run) => run.group !== '').length > 1 && services.len
           </fieldset>
         ) : (
           <>
-            <label class="label" for="booking-service" data-say="service">{w.service}</label>
+            <label class="label" id="booking-service-label" for="booking-service" data-say="service">{w.service}</label>
             <select class="input" id="booking-service" name="service" required>
               {runs.map((run) =>
                 run.group ? (
                   <optgroup label={run.group}>
-                    {run.items.map((one) => <option value={one.slug} data-name={one.title} lang={one.lang}>{one.label}</option>)}
+                    {run.items.map((one) => <option value={one.slug} data-name={nameOf(one)} lang={one.lang}>{one.label}</option>)}
                   </optgroup>
                 ) : (
-                  run.items.map((one) => <option value={one.slug} data-name={one.title} lang={one.lang}>{one.label}</option>)
+                  run.items.map((one) => <option value={one.slug} data-name={nameOf(one)} lang={one.lang}>{one.label}</option>)
                 ),
               )}
             </select>
+            {
+              /* The same choice as rows to tap, drawn over the <select> by
+                 booking-steps.ts where the form has steps (the select stays,
+                 hidden, and is what the element reads): the runs as the
+                 checklist's, a long list's folded, a service with options a
+                 row that opens on them. Hidden until the script shows it. */
+              flow && (
+                <div class="picks" data-picks role="group" aria-labelledby="booking-service-label" hidden>
+                  {runs.map((run, i) => {
+                    const Run = folded && run.group ? 'details' : 'div';
+                    const pick = (one: Item, name: string, quiet = '') => (
+                      <button type="button" class:list={['pick', { 'pick--option': quiet !== '' }]} data-pick={one.slug} data-pick-name={nameOf(one)} data-pick-price={priceOf(one)} aria-pressed="false">
+                        <span class="pick-name" lang={one.lang}>{quiet && <span class="quiet-name">{quiet} · </span>}{name}</span>
+                        <span class="pick-meta">{one.meta}</span>
+                      </button>
+                    );
+                    return (
+                      <Run class:list={['run', { 'run--fold': Run === 'details' }]} role={run.group && Run === 'div' ? 'group' : undefined} aria-labelledby={run.group && Run === 'div' ? `booking-pick-run-${i}` : undefined} data-run>
+                        {run.group && (Run === 'details'
+                          ? <summary class="run-title" id={`booking-pick-run-${i}`}>{run.group}<span class="run-count">{run.rows.length}</span></summary>
+                          : <p class="run-title" id={`booking-pick-run-${i}`}>{run.group}</p>)}
+                        {run.rows.map((row, r) =>
+                          row.items.length > 1 ? (
+                            <div class="pick-row" data-pick-row>
+                              <button type="button" class="pick pick--parent" aria-expanded="false" aria-controls={`booking-pick-${i}-${r}`} data-pick-open>
+                                <span class="pick-name" lang={row.lang}>{row.title}</span>
+                                <span class="pick-meta">{[leastOf(row.items), optionsOf(row.items.length)].filter(Boolean).join(' · ')}</span>
+                              </button>
+                              <div class="pick-options" id={`booking-pick-${i}-${r}`} role="group" aria-label={row.title} data-pick-options hidden>
+                                {row.items.map((one) => pick(one, one.variant ?? one.title, row.title))}
+                              </div>
+                            </div>
+                          ) : (
+                            row.items.map((one) => pick(one, nameOf(one)))
+                          ),
+                        )}
+                      </Run>
+                    );
+                  })}
+                </div>
+              )
+            }
           </>
         )
       }
@@ -296,7 +366,9 @@ const folded = runs.filter((run) => run.group !== '').length > 1 && services.len
 <script>
   import '@jtakeit/kit/elements/booking';
   import { months } from './booking-month';
+  import { steps } from './booking-steps';
   months();
+  steps();
 </script>
 
 <style>
@@ -317,7 +389,8 @@ const folded = runs.filter((run) => run.group !== '').length > 1 && services.len
     font-variant-numeric: lining-nums tabular-nums;
     display: grid;
     gap: 0.85rem 1.5rem;
-    padding: clamp(1.25rem, 3vw, 2rem);
+    --pad: clamp(1.25rem, 3vw, 2rem);
+    padding: var(--pad);
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: var(--r-3, 1rem);
@@ -660,7 +733,10 @@ const folded = runs.filter((run) => run.group !== '').length > 1 && services.len
     gap: 0.2rem;
     margin: 0 0 0.5rem;
     padding: 0.2rem;
-    width: max-content;
+    /* As wide as the parts, and no wider than the times: \`max-content\` set
+       the times' least width at the parts' whole row, and the pills ran off
+       a phone's screen. */
+    width: fit-content;
     max-width: 100%;
     background: var(--paper-deep);
     border-radius: var(--r-pill);
@@ -680,38 +756,40 @@ const folded = runs.filter((run) => run.group !== '').length > 1 && services.len
     font-size: 0.8em;
     margin-left: 0.35rem;
   }
-  /* the two steps */
+  /* the steps, by their names (booking-steps.ts): a bar over each, filled
+     for the step the visitor is on and the ones behind */
   .form :global(.booking__stepper) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.25rem;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.5rem;
     margin: 0;
     padding: 0;
     list-style: none;
     color: var(--ink-quiet);
+    font-size: 0.8125rem;
   }
   .form :global(.booking__step) {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
+    display: grid;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .form :global(.booking__step)::before {
+    content: '';
+    block-size: 3px;
+    border-radius: 3px;
+    background: var(--line);
+    transition: background var(--dur, 0.2s) var(--ease, ease);
+  }
+  .form :global(.booking__step:is([data-state='current'], [data-state='done']))::before {
+    background: var(--accent);
   }
   .form :global(.booking__step[aria-current='step']) {
     color: var(--ink);
     font-weight: 600;
   }
   .form :global(.booking__step-n) {
-    display: inline-grid;
-    place-items: center;
-    width: 1.4rem;
-    height: 1.4rem;
-    border: 1px solid currentColor;
-    border-radius: var(--r-pill);
-    font-size: 0.8em;
-  }
-  .form :global(.booking__step:is([data-state='current'], [data-state='done']) .booking__step-n) {
-    background: var(--ink);
-    color: var(--paper);
-    border-color: var(--ink);
+    display: none;
   }
   .form :global(.booking__summary) {
     display: grid;
@@ -879,6 +957,376 @@ const folded = runs.filter((run) => run.group !== '').length > 1 && services.len
     }
     .form > .field:has([name='email']) {
       grid-column: 3;
+    }
+  }
+
+  /* ── the steps a phone can hold (booking-steps.ts) ─────────────────────────
+     A long list: the service, the time, the details, each a screen; the
+     service step the form's width. What a step does not show is hidden by
+     the step's own attribute, as the kit hides its halves. */
+  .form[data-flow='three'][data-stage='1'][data-bp-step='service'] :global([data-step='1']:not([data-bp-services], [data-bp-only='service'])),
+  .form[data-flow='three'][data-stage='1'][data-bp-step='time'] :global(:is([data-bp-services], [data-bp-only='service'])),
+  .form :global(.booking__bar[data-bar-idle]) {
+    display: none !important;
+  }
+
+  /* the rows to tap over the <select> */
+  .picks {
+    display: grid;
+    gap: 0.75rem;
+  }
+  /* a long list's headings, one under the other, each its own line */
+  .picks:has(> .run--fold) {
+    gap: 0;
+  }
+  .pick {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    inline-size: 100%;
+    min-block-size: 2.75rem;
+    margin: 0;
+    padding: 0.6rem 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  /* a mark like the checklist's, round: one of them */
+  .pick::before {
+    content: '';
+    flex: none;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    border: 1.5px solid var(--line);
+    border-radius: 50%;
+    background: var(--paper);
+    box-shadow: inset 0 0 0 0.3rem var(--paper);
+    transition: background var(--dur, 0.2s) var(--ease, ease);
+  }
+  .pick[aria-pressed='true']::before {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .pick:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .pick:hover:not(:disabled) .pick-name {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+    text-underline-offset: 0.2em;
+  }
+  .pick-name {
+    flex: 1;
+    min-width: 0;
+    font-variant-numeric: normal;
+  }
+  .pick-meta {
+    margin-left: auto;
+    color: var(--ink-quiet);
+    font-size: 0.9375rem;
+    white-space: nowrap;
+  }
+  /* a service with options: a row that opens on them, an arrow for a mark */
+  .pick--parent::before {
+    display: none;
+  }
+  .pick--parent::after {
+    content: '';
+    flex: none;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    margin-inline: 0.35rem 0.2rem;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg) translateY(-0.15rem);
+    transition: transform var(--dur, 0.2s) var(--ease, ease);
+  }
+  .pick--parent[aria-expanded='true']::after {
+    transform: rotate(-135deg) translateY(-0.1rem);
+  }
+  .pick-row[data-has-chosen] > .pick--parent .pick-name {
+    font-weight: 600;
+  }
+  .pick-options {
+    display: grid;
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--line);
+    margin-left: 0.5rem;
+  }
+  .pick--option {
+    padding-left: 0.25rem;
+  }
+  /* A long list: a tap goes on, so each row says so with an arrow, not a mark
+     to fill. */
+  .form[data-flow='three'] .pick:not(.pick--parent)::before {
+    display: none;
+  }
+  .form[data-flow='three'] .pick:not(.pick--parent)::after {
+    content: '';
+    flex: none;
+    inline-size: 0.45rem;
+    block-size: 0.45rem;
+    margin-inline: 0.2rem 0.3rem;
+    border-top: 1.5px solid currentColor;
+    border-right: 1.5px solid currentColor;
+    transform: rotate(45deg);
+    opacity: 0.55;
+  }
+  .form[data-flow='three'] .pick[aria-pressed='true'] .pick-name {
+    font-weight: 600;
+    color: var(--accent-ink, var(--ink));
+  }
+  .form[data-flow='three'] .pick[aria-pressed='true']::after {
+    opacity: 1;
+  }
+
+  /* the chip: what was chosen, over the days */
+  .form :global(.booking__chip) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    justify-self: start;
+    max-inline-size: 100%;
+    padding: 0.35rem 0.4rem 0.35rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 1.5rem;
+    background: var(--paper);
+  }
+  .form :global(.booking__chip-text) {
+    flex: 1;
+    line-height: 1.3;
+    font-weight: 600;
+    font-variant-numeric: lining-nums tabular-nums;
+    min-width: 0;
+  }
+  .form :global(.booking__chip-change) {
+    flex: none;
+    min-block-size: 2.25rem;
+    padding: 0.3rem 0.9rem;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: var(--paper-deep, var(--panel));
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  /* the bar: the choice so far and the next action — at the foot of the step
+     here, held at the foot of the screen on a phone */
+  .form :global(.booking__bar) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+  .form :global(.booking__bar-text) {
+    margin: 0;
+    min-width: 0;
+    color: var(--ink-quiet);
+    font-size: 0.9375rem;
+  }
+  .form :global(.booking__bar:not([data-bar-said]) .booking__bar-text) {
+    display: none;
+  }
+  .form :global(.booking__bar-when)::before {
+    content: ' · ';
+  }
+  .form :global(.booking__bar-act) {
+    display: flex;
+    gap: 0.5rem;
+    margin-inline-start: auto;
+  }
+  .form :global(.booking__bar-act > *) {
+    white-space: nowrap;
+  }
+
+  /* a phone */
+  @container (max-width: 40rem) {
+    .form :global(.booking__bar) {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 4;
+      margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad));
+      padding: 0.7rem var(--pad) calc(0.7rem + env(safe-area-inset-bottom));
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      border-end-start-radius: inherit;
+      border-end-end-radius: inherit;
+      box-shadow: 0 -14px 28px -22px rgb(0 0 0 / 0.45);
+    }
+    .form :global(.booking__bar-text) {
+      display: grid;
+      color: var(--ink);
+      font-size: 0.875rem;
+      line-height: 1.35;
+    }
+    .form :global(:is(.booking__bar-what, .booking__bar-when)) {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .form :global(.booking__bar-what) {
+      font-weight: 600;
+    }
+    .form :global(.booking__bar-when)::before {
+      content: none;
+    }
+    .form :global(.booking__bar-act > *) {
+      min-block-size: 2.75rem;
+    }
+    /* the parts of the day one row that scrolls under the thumb: wrapped,
+       three parts were a blob of three lines */
+    .form :global(.booking__parts) {
+      width: auto;
+      justify-self: start;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .form :global(.booking__part) {
+      flex: none;
+      white-space: nowrap;
+      min-block-size: 2.5rem;
+    }
+    /* a short list: the services pills over the days */
+    .form[data-flow='two'] .picks,
+    .form[data-flow='two'] .services .run {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .form[data-flow='two'] .picks .run,
+    .form[data-flow='two'] .pick-row {
+      display: contents;
+    }
+    .form[data-flow='two'] .run-title,
+    .form[data-flow='two'] .pick-options,
+    .form[data-flow='two'] .options {
+      flex-basis: 100%;
+    }
+    .form[data-flow='two'] .pick-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .form[data-flow='two'] :is(.pick, .service) {
+      display: grid;
+      align-content: center;
+      gap: 0.1rem;
+      inline-size: auto;
+      min-block-size: 2.75rem;
+      padding: 0.45rem 1rem;
+      border: 1px solid var(--line);
+      border-radius: var(--r-pill);
+      background: var(--paper);
+      line-height: 1.25;
+    }
+    .form[data-flow='two'] .service {
+      grid-template-columns: auto auto;
+      padding-inline-start: 0.7rem;
+    }
+    .form[data-flow='two'] .pick::before {
+      display: none;
+    }
+    .form[data-flow='two'] .pick--parent {
+      grid-template-columns: auto auto;
+      column-gap: 0.5rem;
+    }
+    .form[data-flow='two'] .pick--parent::after {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      align-self: center;
+    }
+    .form[data-flow='two'] :is(.pick-meta, .service-meta) {
+      margin: 0;
+      font-size: 0.8125rem;
+    }
+    .form[data-flow='two'] :is(.pick[aria-pressed='true'], .service:has(input:checked)) {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--paper);
+    }
+    .form[data-flow='two'] :is(.pick[aria-pressed='true'], .service:has(input:checked)) :is(.pick-meta, .service-meta) {
+      color: inherit;
+    }
+    /* a long list's rows on a phone: the name the row's width, the length and
+       the price under it, as the checklist's */
+    .form[data-flow='three'] .pick {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 0.75rem;
+      row-gap: 0.1rem;
+    }
+    .form[data-flow='three'] .pick::after {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: center;
+    }
+    .form[data-flow='three'] .pick-meta {
+      margin: 0;
+      font-size: 0.875rem;
+      white-space: normal;
+    }
+  }
+
+  /* a desktop: a long list's services in two columns over the form's width,
+     then the days on the left and the times on the right */
+  @container (min-width: 56rem) {
+    .form[data-flow='three'] > .field:has([name='service']) {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      padding-right: 0;
+      border-right: 0;
+    }
+    .form[data-flow='three'] :is(.picks, .services):has(> .run--fold) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      column-gap: 2.5rem;
+    }
+    .form[data-flow='three'] :is(.picks, .services) > :global(:not(.run--fold)) {
+      grid-column: 1 / -1;
+    }
+    .form > :global(.booking__bar) {
+      grid-column: 2 / 4;
+    }
+    .form[data-flow='three'][data-stage='1'] > :global(.booking__bar),
+    .form[data-flow='three'][data-stage='1'][data-bp-step='time'] > :global(:is(.booking__chip, .booking__need)) {
+      grid-column: 1 / -1;
+    }
+    .form[data-flow='three'][data-stage='1'][data-bp-step='time'] > .field {
+      grid-column: 1;
+    }
+    /* the month on its line over the arrows, in a third of the form */
+    .form[data-flow='three'][data-stage='1'] :global(.booking__days-head) {
+      flex-wrap: wrap;
+      row-gap: 0.5rem;
+    }
+    .form[data-flow='three'][data-stage='1'] :global(.booking__days-nav) {
+      margin-inline-start: auto;
+    }
+    .form[data-flow='three'][data-stage='1'] :global(.booking__days-more) {
+      white-space: nowrap;
+    }
+    .form[data-flow='three'][data-stage='1'][data-bp-step='time'] > .times {
+      grid-column: 2 / 4;
+      grid-row: 3 / span 3;
+      padding-left: clamp(0.5rem, 2vw, 2rem);
+      border-left: 1px solid var(--line);
+    }
+    .form[data-stage='2'] :global(.booking__bar-text) {
+      display: none;
     }
   }
 

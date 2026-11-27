@@ -212,7 +212,7 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
                     </span>
                   )}
                   {canBook && (
-                    <a class="menu__book" href="#book" data-choose={entry.baseSlug} data-jtk-fixed lang={formLocale !== lang ? formLocale : undefined}>
+                    <a class="menu__book" href="#book" data-choose={entry.baseSlug} data-choose-options={options.length > 0 ? '' : undefined} data-jtk-fixed lang={formLocale !== lang ? formLocale : undefined}>
                       {book} <span aria-hidden="true">→</span>
                     </a>
                   )}
@@ -736,8 +736,10 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
 <script>
   /*
    * «Book» on a card: its service chosen in the form — by the form's own hook,
-   * the `service` input, never a class — and the form brought up. Without a
-   * script it is a link to #book, and the visitor chooses there.
+   * the `service` input, never a class — and the form brought up, on the time
+   * (`servicechoose`, BookingForm's steps). A card of a service with options
+   * chooses none of them: the form opens on its options. Without a script it
+   * is a link to #book, and the visitor chooses there.
    */
   import { rails } from '../site/rail';
   rails();
@@ -766,7 +768,12 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
       const box = form.querySelector<HTMLInputElement>(`input[name="service"][value="${CSS.escape(slug)}"]`);
       // A long list's group is a disclosure: open the one it is in.
       box?.closest('details')?.setAttribute('open', '');
-      if (select && [...select.options].some((one) => one.value === slug)) {
+      // A service with options has its option still to choose: the form opens
+      // on them (BookingForm's steps), and nothing is chosen for the visitor.
+      const options = link.hasAttribute('data-choose-options');
+      if (options) {
+        // Nothing to choose here.
+      } else if (select && [...select.options].some((one) => one.value === slug)) {
         select.value = slug;
         select.dispatchEvent(new Event('change', { bubbles: true }));
       } else if (box && box.type === 'checkbox' && !box.checked) {
@@ -774,6 +781,9 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
       } else if (box && box.type === 'radio') {
         box.click();
       }
+      // Said to the form's steps, which open on the time — or, for a service
+      // with options, on its options.
+      form.dispatchEvent(new CustomEvent('servicechoose', { bubbles: true, detail: { service: slug, options } }));
       book?.classList.remove('is-chosen');
       void book?.offsetWidth;
       book?.classList.add('is-chosen');
