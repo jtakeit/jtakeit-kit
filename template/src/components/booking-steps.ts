@@ -61,7 +61,7 @@ export const STEP_WORDS = {
   en: {
     service: 'Service', time: 'Time', details: 'Details', booked: 'Booked', of: '{n} of {m}', back: 'Back', close: 'Close',
     options: { one: 'option', other: 'options' }, search: 'Search services', noMatch: 'No service matches.',
-    launchTitle: 'Book online', launchLead: 'Choose a service and a time — it takes a minute.',
+    launchGo: 'Book now', launchTitle: 'Book online', launchLead: 'Choose a service and a time — it takes a minute.',
     calendar: 'Choose another date', nextFree: 'Next free: {when}', full: 'nothing free', closed: 'closed',
     payFull: 'Pay {amount} and book', payDeposit: 'Pay {amount} deposit and book', payBook: 'Pay and book',
     atSalon: 'Book · pay at the salon', onSite: 'Book · pay on the day',
@@ -73,7 +73,7 @@ export const STEP_WORDS = {
   de: {
     service: 'Leistung', time: 'Termin', details: 'Angaben', booked: 'Gebucht', of: '{n} von {m}', back: 'Zurück', close: 'Schliessen',
     options: { one: 'Option', other: 'Optionen' }, search: 'Leistung suchen', noMatch: 'Keine Leistung gefunden.',
-    launchTitle: 'Online buchen', launchLead: 'Leistung und Termin wählen — in einer Minute erledigt.',
+    launchGo: 'Jetzt buchen', launchTitle: 'Online buchen', launchLead: 'Leistung und Termin wählen — in einer Minute erledigt.',
     calendar: 'Anderes Datum wählen', nextFree: 'Nächster freier Termin: {when}', full: 'nichts frei', closed: 'geschlossen',
     payFull: '{amount} bezahlen und buchen', payDeposit: '{amount} Anzahlung bezahlen und buchen', payBook: 'Bezahlen und buchen',
     atSalon: 'Buchen · im Studio bezahlen', onSite: 'Buchen · vor Ort bezahlen',
@@ -85,7 +85,7 @@ export const STEP_WORDS = {
   fr: {
     service: 'Prestation', time: 'Créneau', details: 'Coordonnées', booked: 'Réservé', of: '{n} sur {m}', back: 'Retour', close: 'Fermer',
     options: { one: 'option', other: 'options' }, search: 'Rechercher une prestation', noMatch: 'Aucune prestation trouvée.',
-    launchTitle: 'Réserver en ligne', launchLead: 'Choisissez une prestation et un créneau — en une minute.',
+    launchGo: 'Réserver maintenant', launchTitle: 'Réserver en ligne', launchLead: 'Choisissez une prestation et un créneau — en une minute.',
     calendar: 'Choisir une autre date', nextFree: 'Prochain créneau libre : {when}', full: 'complet', closed: 'fermé',
     payFull: 'Payer {amount} et réserver', payDeposit: 'Payer {amount} d’acompte et réserver', payBook: 'Payer et réserver',
     atSalon: 'Réserver · payer au salon', onSite: 'Réserver · payer sur place',
@@ -97,7 +97,7 @@ export const STEP_WORDS = {
   it: {
     service: 'Servizio', time: 'Orario', details: 'Dati', booked: 'Prenotato', of: '{n} di {m}', back: 'Indietro', close: 'Chiudi',
     options: { one: 'opzione', other: 'opzioni' }, search: 'Cerca un servizio', noMatch: 'Nessun servizio trovato.',
-    launchTitle: 'Prenota online', launchLead: 'Scelga un servizio e un orario — basta un minuto.',
+    launchGo: 'Prenota ora', launchTitle: 'Prenota online', launchLead: 'Scelga un servizio e un orario — basta un minuto.',
     calendar: 'Scegli un’altra data', nextFree: 'Prossimo libero: {when}', full: 'tutto occupato', closed: 'chiuso',
     payFull: 'Paga {amount} e prenota', payDeposit: 'Paga {amount} di acconto e prenota', payBook: 'Paga e prenota',
     atSalon: 'Prenota · paghi in salone', onSite: 'Prenota · paghi sul posto',
@@ -109,7 +109,7 @@ export const STEP_WORDS = {
   es: {
     service: 'Servicio', time: 'Horario', details: 'Datos', booked: 'Reservado', of: '{n} de {m}', back: 'Atrás', close: 'Cerrar',
     options: { one: 'opción', other: 'opciones' }, search: 'Buscar un servicio', noMatch: 'Ningún servicio coincide.',
-    launchTitle: 'Reservar en línea', launchLead: 'Elija un servicio y una hora — en un minuto.',
+    launchGo: 'Reservar ahora', launchTitle: 'Reservar en línea', launchLead: 'Elija un servicio y una hora — en un minuto.',
     calendar: 'Elegir otra fecha', nextFree: 'Próximo libre: {when}', full: 'completo', closed: 'cerrado',
     payFull: 'Pagar {amount} y reservar', payDeposit: 'Pagar {amount} de anticipo y reservar', payBook: 'Pagar y reservar',
     atSalon: 'Reservar · pagar en el salón', onSite: 'Reservar · pagar allí',
@@ -121,7 +121,7 @@ export const STEP_WORDS = {
   pt: {
     service: 'Serviço', time: 'Horário', details: 'Dados', booked: 'Reservado', of: '{n} de {m}', back: 'Voltar', close: 'Fechar',
     options: { one: 'opção', other: 'opções' }, search: 'Procurar um serviço', noMatch: 'Nenhum serviço encontrado.',
-    launchTitle: 'Reservar online', launchLead: 'Escolha um serviço e um horário — num minuto.',
+    launchGo: 'Reservar agora', launchTitle: 'Reservar online', launchLead: 'Escolha um serviço e um horário — num minuto.',
     calendar: 'Escolher outra data', nextFree: 'Próximo livre: {when}', full: 'esgotado', closed: 'fechado',
     payFull: 'Pagar {amount} e reservar', payDeposit: 'Pagar {amount} de sinal e reservar', payBook: 'Pagar e reservar',
     atSalon: 'Reservar · pagar no salão', onSite: 'Reservar · pagar no local',
@@ -133,7 +133,7 @@ export const STEP_WORDS = {
   pl: {
     service: 'Usługa', time: 'Termin', details: 'Dane', booked: 'Zarezerwowano', of: '{n} z {m}', back: 'Wstecz', close: 'Zamknij',
     options: { one: 'opcja', few: 'opcje', many: 'opcji', other: 'opcji' }, search: 'Szukaj usługi', noMatch: 'Nie znaleziono usługi.',
-    launchTitle: 'Rezerwacja online', launchLead: 'Wybierz usługę i termin — zajmie to minutę.',
+    launchGo: 'Zarezerwuj teraz', launchTitle: 'Rezerwacja online', launchLead: 'Wybierz usługę i termin — zajmie to minutę.',
     calendar: 'Wybierz inną datę', nextFree: 'Najbliższy wolny: {when}', full: 'brak wolnych', closed: 'zamknięte',
     payFull: 'Zapłać {amount} i zarezerwuj', payDeposit: 'Zapłać {amount} zaliczki i zarezerwuj', payBook: 'Zapłać i zarezerwuj',
     atSalon: 'Zarezerwuj · płatność w salonie', onSite: 'Zarezerwuj · płatność na miejscu',
@@ -145,7 +145,7 @@ export const STEP_WORDS = {
   uk: {
     service: 'Послуга', time: 'Час', details: 'Дані', booked: 'Записано', of: '{n} з {m}', back: 'Назад', close: 'Закрити',
     options: { one: 'варіант', few: 'варіанти', many: 'варіантів', other: 'варіанту' }, search: 'Пошук послуги', noMatch: 'Такої послуги немає.',
-    launchTitle: 'Запис онлайн', launchLead: 'Оберіть послугу й час — це хвилина.',
+    launchGo: 'Записатися зараз', launchTitle: 'Запис онлайн', launchLead: 'Оберіть послугу й час — це хвилина.',
     calendar: 'Обрати іншу дату', nextFree: 'Найближчий вільний: {when}', full: 'немає вільного', closed: 'зачинено',
     payFull: 'Оплатити {amount} і записатися', payDeposit: 'Оплатити {amount} завдатку і записатися', payBook: 'Оплатити і записатися',
     atSalon: 'Записатися · оплата в салоні', onSite: 'Записатися · оплата на місці',
@@ -157,7 +157,7 @@ export const STEP_WORDS = {
   ru: {
     service: 'Услуга', time: 'Время', details: 'Данные', booked: 'Записано', of: '{n} из {m}', back: 'Назад', close: 'Закрыть',
     options: { one: 'вариант', few: 'варианта', many: 'вариантов', other: 'варианта' }, search: 'Поиск услуги', noMatch: 'Такой услуги нет.',
-    launchTitle: 'Запись онлайн', launchLead: 'Выберите услугу и время — это минута.',
+    launchGo: 'Записаться сейчас', launchTitle: 'Запись онлайн', launchLead: 'Выберите услугу и время — это минута.',
     calendar: 'Выбрать другую дату', nextFree: 'Ближайшее свободное: {when}', full: 'нет свободного', closed: 'закрыто',
     payFull: 'Оплатить {amount} и записаться', payDeposit: 'Оплатить {amount} предоплаты и записаться', payBook: 'Оплатить и записаться',
     atSalon: 'Записаться · оплата в салоне', onSite: 'Записаться · оплата на месте',

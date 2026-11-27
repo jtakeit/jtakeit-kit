@@ -197,14 +197,15 @@ const Sheet = flow ? 'dialog' : 'div';
   {
     /* Where the form was: a short band and one «Book». Without a script it
        is a link to the same page with `?book`, which opens the flow once
-       the script runs; the sheet is the same form either way. */
+       the script runs; the sheet is the same form either way. Its words are
+       the template's, as the form's are: fixed. */
     flow && (
       <div class="launch" data-measure={measureOf(surface)}>
         <div class="launch-words">
-          <p class="launch-title">{said.launchTitle}</p>
-          <p class="launch-lead">{said.launchLead}</p>
+          <p class="launch-title" data-jtk-fixed>{said.launchTitle}</p>
+          <p class="launch-lead" data-jtk-fixed>{said.launchLead}</p>
         </div>
-        <a class="launch-go" href="?book=service" data-bk-open>{w.book}<span aria-hidden="true">→</span></a>
+        <a class="launch-go" href="?book=service" data-bk-open data-jtk-fixed>{said.launchGo}<span aria-hidden="true">→</span></a>
       </div>
     )
   }
@@ -947,8 +948,10 @@ const Sheet = flow ? 'dialog' : 'div';
   .sheet {
     position: fixed;
     inset: 0;
-    inline-size: 100%;
-    block-size: 100dvh;
+    /* The whole screen by its four edges, not a height: the bars of the
+       in-app browsers do not slide while the page behind is still. */
+    inline-size: auto;
+    block-size: auto;
     max-inline-size: none;
     max-block-size: none;
     margin: 0;
@@ -1412,7 +1415,7 @@ const Sheet = flow ? 'dialog' : 'div';
   }
   .pickup-list {
     display: grid;
-    max-block-size: 60dvh;
+    max-block-size: calc(var(--screen) * 0.6);
     overflow-y: auto;
   }
   .form :global(.pickup-option) {
@@ -1637,7 +1640,7 @@ const Sheet = flow ? 'dialog' : 'div';
       inset: 0;
       margin: auto;
       inline-size: min(45rem, calc(100vw - 3rem));
-      block-size: min(52rem, calc(100dvh - 4rem));
+      block-size: min(52rem, calc(var(--screen) - 4rem));
       border-radius: var(--r-4, 1.375rem);
       box-shadow: 0 40px 120px -40px rgb(0 0 0 / 0.55);
     }
