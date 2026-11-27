@@ -22,6 +22,7 @@
  */
 import type { Block, Page } from '@jtakeit/kit/content';
 import { bookingForm } from '@jtakeit/kit/booking';
+import { LOCALES } from '@jtakeit/kit/booking/words';
 import Shot from '../Shot.astro';
 import Button from '../site/Button.astro';
 import RailArrows from '../site/RailArrows.astro';
@@ -62,7 +63,10 @@ const bookingAt = sells && typeof settings.page === 'string' && settings.page !=
 const home = page !== undefined && bare(page.address) === bare(site.inLocale(locale, '/'));
 const booksHere = bookingAt !== undefined && home && bare(page.address) === bookingAt;
 const lang = langOf(locale).slice(0, 2);
-const formLocale = (['uk', 'de', 'en'].includes(lang) ? lang : 'en') as 'uk' | 'de' | 'en';
+// The form in the page's language wherever the kit has its words — it
+// had uk, de and en only here, and an Italian page's «Book» and form were
+// English (nails_byfede_, 27 November 2026).
+const formLocale = LOCALES.includes(lang) ? lang : 'en';
 const bookable = all.filter((entry) => typeof entry.fields.value('takes') === 'number');
 const form = booksHere
   ? {

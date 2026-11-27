@@ -54,6 +54,7 @@
  */
 import Layout from '../layouts/Layout.astro';
 import BookingForm from '../components/BookingForm.astro';
+import { LOCALES } from '@jtakeit/kit/booking/words';
 import EntryListing from '../components/EntryListing.astro';
 import { FRAME, SECTIONS } from '../lib/sections';
 import { Image } from 'astro:assets';
@@ -252,7 +253,7 @@ const sectioned = Sections !== undefined && ownPage !== undefined && ownPage.blo
             services={form.services}
             resources={form.resources}
             open={form.open}
-            locale={(['uk', 'de', 'en'].includes(lang) ? lang : 'en') as 'uk' | 'de' | 'en'}
+            locale={LOCALES.includes(lang) ? lang : 'en'}
             daysAhead={horizon}
             combine={settings.combine === true}
             scale={typeof settings.scale === 'string' ? settings.scale : ''}

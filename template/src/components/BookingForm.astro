@@ -65,8 +65,8 @@ interface Props {
   services: Named[];
   /** Empty for a solo business: the platform assigns. */
   resources?: Named[];
-  /** The site's locale — decides the words. */
-  locale: 'uk' | 'de' | 'en';
+  /** The site's language — decides the words: one of the kit's (`LOCALES`), any other reads as `en`. */
+  locale: string;
   /** How many days ahead the picker offers. The platform clamps to its own horizon. */
   daysAhead?: number;
   /**
