@@ -1,17 +1,16 @@
 /**
- * The booking form in the steps a phone can hold (the owner and the
- * conversion review, 27 November 2026), drawn over the kit's two steps:
+ * The booking form in three steps, Service · Time · Details, for every list,
+ * short or long, on a phone and a desktop (the owner and the conversion
+ * review, 27 November 2026), drawn over the kit's two steps:
  *
- *   a long list (more than six services, or any heading over them) is three
- *   steps, the service, the time, your details. The service is a screen of
- *   its own, the list the form's width; a tap on a service with no options
- *   goes on to the time, a service with options opens on them and an option
- *   goes on; a checklist (`combine`) keeps «Next». The time says what was
- *   chosen at its top, «Klassische Maniküre · CHF 55 · Change».
- *   a short list keeps the service and the time on one screen, the services
- *   pills over the days on a phone.
+ *   the service is a screen of its own, the list the form's width, a long
+ *   list's headings folded. A tap on a service with no options goes on to
+ *   the time; a service with options opens on them and an option goes on; a
+ *   checklist (`combine`) keeps «Next».
+ *   the time says what was chosen at its top, «Klassische Maniküre · CHF 55 ·
+ *   Ändern», and «Ändern» goes back to the list.
  *   a service already chosen («Book» on a card, `?service=` in a link) opens
- *   on the time.
+ *   on the time. A form of one service has no service step.
  *
  * Every step is named, not numbered, and on a phone a bar at the foot of the
  * form holds the choice so far and the next action: the kit's own «Continue»
@@ -31,22 +30,21 @@ import { money } from '@jtakeit/kit/money';
 
 /** The names of the steps and the count of a service's options, in each of the kit's languages. */
 export const STEP_WORDS = {
-  en: { service: 'Service', time: 'Time', details: 'Details', both: 'Service & time', options: { one: 'option', other: 'options' } },
-  de: { service: 'Leistung', time: 'Termin', details: 'Angaben', both: 'Leistung & Termin', options: { one: 'Option', other: 'Optionen' } },
-  fr: { service: 'Prestation', time: 'Créneau', details: 'Coordonnées', both: 'Prestation et créneau', options: { one: 'option', other: 'options' } },
-  it: { service: 'Servizio', time: 'Orario', details: 'Dati', both: 'Servizio e orario', options: { one: 'opzione', other: 'opzioni' } },
-  es: { service: 'Servicio', time: 'Horario', details: 'Datos', both: 'Servicio y horario', options: { one: 'opción', other: 'opciones' } },
-  pt: { service: 'Serviço', time: 'Horário', details: 'Dados', both: 'Serviço e horário', options: { one: 'opção', other: 'opções' } },
-  pl: { service: 'Usługa', time: 'Termin', details: 'Dane', both: 'Usługa i termin', options: { one: 'opcja', few: 'opcje', many: 'opcji', other: 'opcji' } },
-  uk: { service: 'Послуга', time: 'Час', details: 'Дані', both: 'Послуга й час', options: { one: 'варіант', few: 'варіанти', many: 'варіантів', other: 'варіанту' } },
-  ru: { service: 'Услуга', time: 'Время', details: 'Данные', both: 'Услуга и время', options: { one: 'вариант', few: 'варианта', many: 'вариантов', other: 'варианта' } },
+  en: { service: 'Service', time: 'Time', details: 'Details', options: { one: 'option', other: 'options' } },
+  de: { service: 'Leistung', time: 'Termin', details: 'Angaben', options: { one: 'Option', other: 'Optionen' } },
+  fr: { service: 'Prestation', time: 'Créneau', details: 'Coordonnées', options: { one: 'option', other: 'options' } },
+  it: { service: 'Servizio', time: 'Orario', details: 'Dati', options: { one: 'opzione', other: 'opzioni' } },
+  es: { service: 'Servicio', time: 'Horario', details: 'Datos', options: { one: 'opción', other: 'opciones' } },
+  pt: { service: 'Serviço', time: 'Horário', details: 'Dados', options: { one: 'opção', other: 'opções' } },
+  pl: { service: 'Usługa', time: 'Termin', details: 'Dane', options: { one: 'opcja', few: 'opcje', many: 'opcji', other: 'opcji' } },
+  uk: { service: 'Послуга', time: 'Час', details: 'Дані', options: { one: 'варіант', few: 'варіанти', many: 'варіантів', other: 'варіанту' } },
+  ru: { service: 'Услуга', time: 'Время', details: 'Данные', options: { one: 'вариант', few: 'варианта', many: 'вариантов', other: 'варианта' } },
 } as const;
 
 interface Said {
   service: string;
   time: string;
   details: string;
-  both: string;
   pickService: string;
   services: string;
   change: string;
@@ -72,7 +70,6 @@ function attach(form: HTMLFormElement): void {
 
   const select = form.querySelector<HTMLSelectElement>('select[name="service"]');
   const boxes = [...form.querySelectorAll<HTMLInputElement>('input[type="checkbox"][name="service"]')];
-  const lone = !select && boxes.length === 0;
   const picks = form.querySelector<HTMLElement>('[data-picks]');
   const services = form.querySelector<HTMLElement>('[data-bp-services]');
   const day = form.querySelector<HTMLInputElement>('input[name="day"]');
@@ -93,7 +90,7 @@ function attach(form: HTMLFormElement): void {
     if (!select) return;
     for (const button of pickButtons) {
       const option = [...select.options].find((one) => one.value === button.dataset.pick);
-      const on = (chosen || !three) && select.value === button.dataset.pick;
+      const on = chosen && select.value === button.dataset.pick;
       button.setAttribute('aria-pressed', String(on));
       // A service nobody performs, or one the chosen master does not do: the
       // element disables its option, and the row with it.
@@ -114,7 +111,7 @@ function attach(form: HTMLFormElement): void {
   const first = kitSteps.find((one) => one.dataset.at === '1');
   const second = kitSteps.find((one) => one.dataset.at === '2');
   if (!first || !second) return;
-  first.textContent = three ? said.time : lone ? said.time : said.both;
+  first.textContent = said.time;
   second.textContent = said.details;
   let serviceStep: HTMLLIElement | null = null;
   if (three) {

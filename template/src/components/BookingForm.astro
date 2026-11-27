@@ -119,15 +119,14 @@ const runs = form.runs.map((run) => {
 });
 const folded = runs.filter((run) => run.group !== '').length > 1 && services.length > 8;
 
-// The steps a phone can hold (the owner and the conversion review, 27
-// November 2026): a long list — more than six services, or any heading over
-// them — is three steps, the service, the time, the details, the service a
-// screen of its own; a short one keeps the service and the time on one
-// screen. Drawn by booking-steps.ts over the kit's two steps, where the form
-// has them; a choice of one has no service step at all.
-const rowCount = runs.reduce((sum, run) => sum + run.rows.length, 0);
+// Three steps, Service · Time · Details, for every list, short or long, on
+// a phone and a desktop (the owner and the conversion review, 27 November
+// 2026: «even three groups of three is a lot of scrolling»), the service a
+// screen of its own. Drawn by booking-steps.ts over the kit's two steps,
+// where the form has them; a choice of one has no service to choose, and is
+// the time and the details.
 const steps = form.attrs['data-ui']?.split(/\s+/).includes('steps') ?? false;
-const flow = !steps ? undefined : !form.one && (rowCount > 6 || runs.some((run) => run.group !== '')) ? 'three' : 'two';
+const flow = !steps ? undefined : form.one ? 'one' : 'three';
 const lang = (locale.slice(0, 2) in STEP_WORDS ? locale.slice(0, 2) : 'en') as keyof typeof STEP_WORDS;
 const said = STEP_WORDS[lang];
 // A price as the chip and the bar say it, beside the name: «CHF 55», «ab CHF 60»
@@ -141,7 +140,7 @@ const leastOf = (items: Named[]): string => {
   return `${new Set(minors).size > 1 ? `${w.from} ` : ''}${money(Math.min(...minors), currency, form.lang)}`;
 };
 const optionsOf = (n: number): string => `${n} ${(said.options as Record<string, string>)[new Intl.PluralRules(lang).select(n)] ?? said.options.other}`;
-const stepWords = { service: said.service, time: said.time, details: said.details, both: said.both, pickService: w.pickService, services: w.services, change: w.change, next: w.next };
+const stepWords = { service: said.service, time: said.time, details: said.details, pickService: w.pickService, services: w.services, change: w.change, next: w.next };
 // The name a summary says for an option: its service and the option, «Neumodellage · Lang».
 const nameOf = (one: Item): string => (one.variant ? `${one.title} · ${one.variant}` : one.title);
 ---
@@ -230,7 +229,7 @@ const nameOf = (one: Item): string => (one.variant ? `${one.title} · ${one.vari
                  hidden, and is what the element reads): the runs as the
                  checklist's, a long list's folded, a service with options a
                  row that opens on them. Hidden until the script shows it. */
-              flow && (
+              flow === 'three' && (
                 <div class="picks" data-picks role="group" aria-labelledby="booking-service-label" hidden>
                   {runs.map((run, i) => {
                     const Run = folded && run.group ? 'details' : 'div';
@@ -961,8 +960,8 @@ const nameOf = (one: Item): string => (one.variant ? `${one.title} · ${one.vari
   }
 
   /* ── the steps a phone can hold (booking-steps.ts) ─────────────────────────
-     A long list: the service, the time, the details, each a screen; the
-     service step the form's width. What a step does not show is hidden by
+     The service, the time, the details, each a screen; the service step the
+     form's width. What a step does not show is hidden by
      the step's own attribute, as the kit hides its halves. */
   .form[data-flow='three'][data-stage='1'][data-bp-step='service'] :global([data-step='1']:not([data-bp-services], [data-bp-only='service'])),
   .form[data-flow='three'][data-stage='1'][data-bp-step='time'] :global(:is([data-bp-services], [data-bp-only='service'])),
@@ -1197,72 +1196,8 @@ const nameOf = (one: Item): string => (one.variant ? `${one.title} · ${one.vari
       white-space: nowrap;
       min-block-size: 2.5rem;
     }
-    /* a short list: the services pills over the days */
-    .form[data-flow='two'] .picks,
-    .form[data-flow='two'] .services .run {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-    }
-    .form[data-flow='two'] .picks .run,
-    .form[data-flow='two'] .pick-row {
-      display: contents;
-    }
-    .form[data-flow='two'] .run-title,
-    .form[data-flow='two'] .pick-options,
-    .form[data-flow='two'] .options {
-      flex-basis: 100%;
-    }
-    .form[data-flow='two'] .pick-options {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-    .form[data-flow='two'] :is(.pick, .service) {
-      display: grid;
-      align-content: center;
-      gap: 0.1rem;
-      inline-size: auto;
-      min-block-size: 2.75rem;
-      padding: 0.45rem 1rem;
-      border: 1px solid var(--line);
-      border-radius: var(--r-pill);
-      background: var(--paper);
-      line-height: 1.25;
-    }
-    .form[data-flow='two'] .service {
-      grid-template-columns: auto auto;
-      padding-inline-start: 0.7rem;
-    }
-    .form[data-flow='two'] .pick::before {
-      display: none;
-    }
-    .form[data-flow='two'] .pick--parent {
-      grid-template-columns: auto auto;
-      column-gap: 0.5rem;
-    }
-    .form[data-flow='two'] .pick--parent::after {
-      grid-row: 1 / span 2;
-      grid-column: 2;
-      align-self: center;
-    }
-    .form[data-flow='two'] :is(.pick-meta, .service-meta) {
-      margin: 0;
-      font-size: 0.8125rem;
-    }
-    .form[data-flow='two'] :is(.pick[aria-pressed='true'], .service:has(input:checked)) {
-      background: var(--ink);
-      border-color: var(--ink);
-      color: var(--paper);
-    }
-    .form[data-flow='two'] :is(.pick[aria-pressed='true'], .service:has(input:checked)) :is(.pick-meta, .service-meta) {
-      color: inherit;
-    }
-    /* a long list's rows on a phone: the name the row's width, the length and
-       the price under it, as the checklist's */
+    /* the rows on a phone: the name the row's width, the length and the
+       price under it, as the checklist's */
     .form[data-flow='three'] .pick {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -1281,8 +1216,9 @@ const nameOf = (one: Item): string => (one.variant ? `${one.title} · ${one.vari
     }
   }
 
-  /* a desktop: a long list's services in two columns over the form's width,
-     then the days on the left and the times on the right */
+  /* a desktop: the services in two columns over the form's width — a long
+     list's headings, a short list's rows — then the days on the left and the
+     times on the right */
   @container (min-width: 56rem) {
     .form[data-flow='three'] > .field:has([name='service']) {
       grid-column: 1 / -1;
@@ -1296,6 +1232,14 @@ const nameOf = (one: Item): string => (one.variant ? `${one.title} · ${one.vari
       column-gap: 2.5rem;
     }
     .form[data-flow='three'] :is(.picks, .services) > :global(:not(.run--fold)) {
+      grid-column: 1 / -1;
+    }
+    .form[data-flow='three'] :is(.picks, .services) > .run:not(.run--fold) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 2.5rem;
+      align-items: start;
+    }
+    .form[data-flow='three'] :is(.picks, .services) > .run:not(.run--fold) > .run-title {
       grid-column: 1 / -1;
     }
     .form > :global(.booking__bar) {
