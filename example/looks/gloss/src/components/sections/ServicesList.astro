@@ -85,10 +85,13 @@ const cardsOf = (list: Entry[]) => {
   return out;
 };
 const cards = runs.flatMap((run, at) => cardsOf(run.entries).map((card) => ({ ...card, run: at })));
-// A card without a photograph is a card of type: its price large at its head
-// where no card of its row has one, and, in a row with photographs, its price
-// on a plate of the palette where theirs is — the names level across the row.
-const pictured = new Set(cards.filter((card) => card.entries[0].fields.picture('photo').src).map((card) => card.run));
+// A row is all photographs or none (the owner, 27 November 2026): a group
+// whose every card has the business's own photograph draws them; where one
+// has none, every card of the group is a card of type, and a photograph it
+// has is a small round thumbnail beside the price, there to be tapped and
+// changed in the panel. Decided a group at a time, so a chip shows a row of
+// one kind.
+const unpictured = new Set(cards.filter((card) => !card.entries[0].fields.picture('photo').src).map((card) => card.run));
 // The name's size by its length, between the largest and the smallest, and
 // three lines at most: every card one size (the owner, 27 November 2026).
 const sizeOf = (title: string) => (title.length <= 24 ? 'l' : title.length <= 48 ? 'm' : 's');
@@ -164,18 +167,19 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
           const canBook = form !== undefined && typeof takes === 'number';
           const title = fields.text('title');
           const named = options.length === 0 && fields.text('variant') ? `${title} · ${fields.text('variant')}` : title;
-          const plate = !photo.src && pictured.has(card.run);
-          const price = costs !== undefined && <span class="menu__price" {...(options.length > 0 ? {} : fields.at('costs'))}>{site.money(costs, locale)}</span>;
+          const typed = unpictured.has(card.run);
           return (
-            <li class:list={['menu__card', { 'menu__card--text': !photo.src && !plate, 'menu__card--plate': plate }]} id={rowId(entry) || undefined} data-run={card.run} hidden={grouped && card.run !== 0 ? true : undefined}>
-              {photo.src && (
+            <li class:list={['menu__card', { 'menu__card--text': typed }]} id={rowId(entry) || undefined} data-run={card.run} hidden={grouped && card.run !== 0 ? true : undefined}>
+              {photo.src && !typed && (
                 <Shot name={photo.src} alt={photo.alt} lang={photo.lang} path={photo['data-jtk-path']} focus={photo.focus} ratio="4 / 3" class="menu__shot" width={640} sizes="(min-width: 60rem) 22rem, (min-width: 40rem) 45vw, 88vw" />
               )}
-              {plate && <div class="menu__plate">{price}</div>}
               <div class="menu__body">
                 <div class="menu__top">
                   {title && <RowTitle class="menu__title" data-size={sizeOf(named)} title={named} {...{ ...fields.at('title'), ...fields.lang('title') }}>{named}</RowTitle>}
-                  {!plate && price}
+                  {costs !== undefined && <span class="menu__price" {...(options.length > 0 ? {} : fields.at('costs'))}>{site.money(costs, locale)}</span>}
+                  {photo.src && typed && (
+                    <Shot name={photo.src} alt={photo.alt} lang={photo.lang} path={photo['data-jtk-path']} focus={photo.focus} ratio="1 / 1" class="menu__thumb" width={96} sizes="2.75rem" />
+                  )}
                 </div>
                 {
                   options.length > 0 && (
@@ -403,8 +407,8 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
    * a hole. The palette's tint with a glow in its corner and a sheen along its
    * top edge; the price large at its head, the name, its line and its options
    * under it, the foot on the floor — so a row of them reads level, price by
-   * price and «Book» by «Book», and beside a photograph's card it stretches to
-   * its height with the room between the price and the name.
+   * price and «Book» by «Book»; the room a taller card leaves is between the
+   * price and the name.
    */
   .menu__card--text {
     position: relative;
@@ -437,9 +441,10 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
   .menu__card--text .menu__top {
     flex: 1;
     display: grid;
+    grid-template-columns: 1fr auto;
     grid-template-rows: auto 1fr auto;
-    grid-template-areas: 'price' '.' 'title';
-    gap: 0;
+    grid-template-areas: 'price thumb' '. .' 'title title';
+    gap: 0 1rem;
   }
 
   .menu__card--text .menu__price {
@@ -462,33 +467,18 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     border-block-start-color: color-mix(in srgb, var(--accent) 16%, var(--line));
   }
 
-  /* In a row with photographs: the plate where the photograph would be, the
-     price large on it, and the rest of the card as theirs. */
-  .menu__plate {
-    position: relative;
-    display: flex;
-    align-items: flex-end;
-    aspect-ratio: 4 / 3;
-    padding: clamp(1.1rem, 2vw, 1.5rem);
-    background:
-      radial-gradient(110% 90% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
-      linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, var(--panel)), color-mix(in srgb, var(--accent) 4%, var(--panel)));
-    border-block-end: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
+  /* A photograph of a card in a row without them: small and round beside
+     the price, the business's own, to be tapped in the panel. */
+  .menu__card--text :global(.menu__thumb) {
+    grid-area: thumb;
+    align-self: start;
+    inline-size: 2.75rem;
+    margin: 0;
   }
 
-  .menu__plate::before {
-    content: '';
-    position: absolute;
-    inset: 0 1.25rem auto;
-    block-size: 1px;
-    background: linear-gradient(to right, transparent, color-mix(in srgb, #fff 75%, transparent), transparent);
-  }
-
-  .menu__plate .menu__price {
-    font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
-    line-height: 1;
-    letter-spacing: var(--tracking-display, -0.02em);
-    white-space: normal;
+  .menu__card--text :global(.menu__thumb .shot__frame),
+  .menu__card--text :global(.menu__thumb img) {
+    border-radius: 999px;
   }
 
   /* A service's options on its card, at most four, the rest counted. */
@@ -697,8 +687,21 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
       gap: 0.45rem;
       padding: 1rem 1.1rem;
     }
+    /* On a phone the name rises under the price and the room a taller card
+       leaves goes above the foot: the tint was two fifths of the card. */
+    .menu__card--text {
+      min-block-size: 0;
+    }
     .menu__card--text .menu__body {
       padding: 1.25rem 1.25rem 1rem;
+    }
+    .menu__card--text .menu__top {
+      flex: none;
+      grid-template-rows: auto auto;
+      grid-template-areas: 'price thumb' 'title title';
+    }
+    .menu__card--text .menu__title {
+      margin-block-start: 1rem;
     }
     .menu__title {
       font-size: var(--step-1);
