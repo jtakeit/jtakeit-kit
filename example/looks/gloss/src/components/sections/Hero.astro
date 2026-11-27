@@ -404,6 +404,23 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
     }
   }
 
+  /*
+   * No photograph (the owner, 27 November 2026: the hero is the name and the
+   * lacquer): on a tablet and a phone the hero is still the whole first
+   * screen, the words at its foot and the moving ground above them where the
+   * photograph stood — the scrim then darkens the foot, not the top.
+   */
+  @media (max-width: 860px) {
+    .hx--bare {
+      align-items: end;
+      min-block-size: var(--screen, 100svh);
+    }
+
+    .hx--bare .hx__scrim {
+      background: linear-gradient(0deg, color-mix(in srgb, var(--lacquer-deep) 78%, transparent) 0%, color-mix(in srgb, var(--lacquer-deep) 40%, transparent) 45%, transparent 72%);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :global(html.js) .hx__words > *,
     :global(html.js) .hx__stage {
