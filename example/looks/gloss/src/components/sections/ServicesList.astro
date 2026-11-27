@@ -17,8 +17,11 @@
  * show; a page of the services' own draws it under its list itself
  * (`[...listing].astro`). Only there: the
  * panel's «Try booking» opens that page, and the platform's preflight books
- * through the form it finds on it. «Book» on a card chooses its service in the
- * form, by the form's own hook (`name="service"`), and brings the form up.
+ * through the form it finds on it. The form is a sheet over the page (the
+ * template's flow); where it is placed stands a short band with one «Book».
+ * «Book» on a card chooses its service in the form, by the form's own hook
+ * (`name="service"`), and opens the flow on the time — or, for a service
+ * with options, on the list at its options.
  */
 import type { Block, Page } from '@jtakeit/kit/content';
 import { bookingForm } from '@jtakeit/kit/booking';
@@ -241,6 +244,7 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
             resources={form.resources}
             open={form.open}
             locale={formLocale}
+            siteLocale={locale}
             daysAhead={horizon}
             combine={settings.combine === true}
             scale={typeof settings.scale === 'string' ? settings.scale : ''}
@@ -618,40 +622,27 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     margin: clamp(1.75rem, 4vw, 2.5rem) 0 0;
   }
 
-  /* The form under the list, as wide as a form reads well: its own surface is the form's (BookingForm), lifted. */
+  /* Where the form was: a short band and one «Book», under the cards; the
+     form itself is a sheet over the page (BookingForm's flow). */
   .menu__form {
-    max-inline-size: 46rem;
     margin: clamp(2.5rem, 6vw, 4.5rem) auto 0;
-    border-radius: var(--r-4);
     scroll-margin-block-start: 6rem;
   }
 
-  .menu__form :global(jtk-booking > form) {
+  .menu__form :global(.launch) {
+    max-inline-size: 56rem;
+    border-radius: var(--r-4);
+    border-color: color-mix(in srgb, var(--accent) 14%, var(--line));
+    background:
+      radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
+      var(--panel);
     box-shadow: var(--lift-shadow);
   }
 
-  /* A card chosen from the list is lit for a moment as the form comes up. */
-  .menu__form:global(.is-chosen) {
-    animation: menu-chosen 1.4s var(--ease-out);
-  }
-
-  @keyframes menu-chosen {
-    from {
-      box-shadow:
-        0 0 0 2px var(--accent),
-        var(--lift-shadow);
-    }
-  }
-
   /*
-   * A desktop: the form takes the content's width, the services on the left
-   * and the day and the time beside them on the right — one look, no scroll
-   * between choosing and the time (the owner, 25 November 2026).
+   * A desktop: three cards the content's width.
    */
   @media (min-width: 62rem) {
-    .menu__form {
-      max-inline-size: none;
-    }
     .menu__card {
       flex-basis: calc((min(76rem, 100vw - 2 * var(--gutter)) - 2 * var(--rail-gap)) / 3);
     }
@@ -725,8 +716,7 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
 
   @media (prefers-reduced-motion: reduce) {
     .menu__card,
-    .menu__card :global(.menu__shot img),
-    .menu__form:global(.is-chosen) {
+    .menu__card :global(.menu__shot img) {
       transition: none;
       animation: none;
     }
@@ -759,34 +749,25 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
   document.addEventListener('click', (event) => {
     const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[data-choose]');
     if (!link) return;
-    {
-      const slug = link.dataset.choose ?? '';
-      const book = document.getElementById('book');
-      const form = book?.querySelector('form');
-      if (!form || !slug) return;
-      const select = form.querySelector<HTMLSelectElement>('select[name="service"]');
-      const box = form.querySelector<HTMLInputElement>(`input[name="service"][value="${CSS.escape(slug)}"]`);
-      // A long list's group is a disclosure: open the one it is in.
-      box?.closest('details')?.setAttribute('open', '');
-      // A service with options has its option still to choose: the form opens
-      // on them (BookingForm's steps), and nothing is chosen for the visitor.
-      const options = link.hasAttribute('data-choose-options');
-      if (options) {
-        // Nothing to choose here.
-      } else if (select && [...select.options].some((one) => one.value === slug)) {
-        select.value = slug;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      } else if (box && box.type === 'checkbox' && !box.checked) {
-        box.click();
-      } else if (box && box.type === 'radio') {
-        box.click();
-      }
-      // Said to the form's steps, which open on the time — or, for a service
-      // with options, on its options.
-      form.dispatchEvent(new CustomEvent('servicechoose', { bubbles: true, detail: { service: slug, options } }));
-      book?.classList.remove('is-chosen');
-      void book?.offsetWidth;
-      book?.classList.add('is-chosen');
+    const slug = link.dataset.choose ?? '';
+    const form = document.getElementById('book')?.querySelector('form');
+    if (!form || !slug) return;
+    event.preventDefault();
+    const select = form.querySelector<HTMLSelectElement>('select[name="service"]');
+    const box = form.querySelector<HTMLInputElement>(`input[name="service"][value="${CSS.escape(slug)}"]`);
+    // A service with options has its option still to choose: the flow opens
+    // on them, and nothing is chosen for the visitor.
+    const options = link.hasAttribute('data-choose-options');
+    if (options) {
+      // Nothing to choose here.
+    } else if (select && [...select.options].some((one) => one.value === slug)) {
+      select.value = slug;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    } else if (box && box.type === 'checkbox' && !box.checked) {
+      box.click();
     }
+    // Said to the form's flow, which opens on the time — or, for a service
+    // with options, on its options.
+    form.dispatchEvent(new CustomEvent('servicechoose', { bubbles: true, detail: { service: slug, options } }));
   });
 </script>
