@@ -333,7 +333,12 @@ function attach(form: HTMLFormElement): void {
     // Whom, where the visitor chose somebody by name.
     const r = resource?.value ?? '';
     const whom = r && !r.startsWith('class:') && !r.startsWith('empty:') ? resource?.options[resource.selectedIndex]?.textContent?.trim() ?? '' : '';
-    const at = pressed && date ? [`${dayShort(date)}, ${to24((pressed.textContent ?? '').split('·')[0].trim())}`, whom].filter(Boolean).join(' · ') : '';
+    // How long, in the service's own words as its row says it — the option
+    // chosen, or the services of a checklist together — never the platform's
+    // step between times (the owner, 28 November 2026: «Until about 10:00 ·
+    // 30 min» under a service of an hour; that line is gone, the bar says it).
+    const takes = c && c.takes > 0 ? lasting(c.takes, kit) : '';
+    const at = pressed && date ? [`${dayShort(date)}, ${to24((pressed.textContent ?? '').split('·')[0].trim())}`, takes, whom].filter(Boolean).join(' · ') : '';
     const line = c ? [c.name, c.price].filter(Boolean).join(' · ') : '';
     if (what) {
       // The name and the price apart, so a long name is cut and the price is not.
@@ -806,8 +811,26 @@ function attach(form: HTMLFormElement): void {
     if (grouping || daily) return;
     grouping = true;
     for (const heading of slots.querySelectorAll('[data-bk-part-head]')) heading.remove();
-    let current = '';
+    // The day's times, in their order, once each: an answer that brought
+    // another day's times too — the teaser's (the owner, 28 November 2026:
+    // «Afternoon · Evening · Morning · Afternoon», today's times then
+    // tomorrow's) — or brought them out of order is not drawn as it came.
+    const seen = new Set<string>();
+    const pills: HTMLElement[] = [];
     for (const pill of slots.querySelectorAll<HTMLElement>('[data-slot]')) {
+      const start = pill.dataset.start ?? '';
+      const at = Date.parse(start);
+      if (start && (seen.has(start) || (day.value && !Number.isNaN(at) && dayKey(start) !== day.value)) && pill.getAttribute('aria-pressed') !== 'true') {
+        pill.remove();
+        continue;
+      }
+      seen.add(start);
+      pills.push(pill);
+    }
+    const sorted = [...pills].sort((a, b) => (Date.parse(a.dataset.start ?? '') || 0) - (Date.parse(b.dataset.start ?? '') || 0));
+    if (sorted.some((pill, i) => pill !== pills[i])) for (const pill of sorted) slots.appendChild(pill);
+    let current = '';
+    for (const pill of sorted) {
       const hour = Number(to24((pill.textContent ?? '').trim()).slice(0, 2));
       if (Number.isNaN(hour)) continue;
       const part = partOfHour(hour);
@@ -927,7 +950,8 @@ function attach(form: HTMLFormElement): void {
     const c = choice();
     const start = slot?.start ?? '';
     if (!start) return '';
-    const ends = slot?.ends ?? new Date(new Date(start).getTime() + (c?.takes || 60) * 60_000).toISOString();
+    // The visit as long as the service is, where its length is known.
+    const ends = c && c.takes > 0 ? new Date(new Date(start).getTime() + c.takes * 60_000).toISOString() : slot?.ends ?? new Date(new Date(start).getTime() + 60 * 60_000).toISOString();
     const summary = [c?.name, facts.business].filter(Boolean).join(' · ');
     const lines = [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//jtakeit//booking//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',

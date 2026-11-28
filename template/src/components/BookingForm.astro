@@ -1116,6 +1116,12 @@ const Sheet = flow ? 'dialog' : 'div';
       transform: translateX(14px);
     }
   }
+  /* «Until about 10:00 · 30 min» is not said in the flow: the bar says the
+     time and how long, the service's own length (the owner, 28 November
+     2026). The hook stays for the element, which writes it. */
+  .form[data-flow] [data-ends] {
+    display: none !important;
+  }
   /* A step shows its own part and nothing else. */
   .form[data-flow] [data-bk-part]:not([data-bk-part~='service']) {
     display: none;
