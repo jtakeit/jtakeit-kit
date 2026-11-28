@@ -54,6 +54,16 @@ const title = block.text('title');
 // How long the name is, for the first guess at the size that sets it in two
 // lines (the script below then fits it exactly, once the face has loaded).
 const chars = Math.max(6, [...title].length);
+// A name of words joined by a mark — «Maniküre•Pediküre•PMU•Bösel 🇩🇪»,
+// «Nails | Geneva» — may break after the mark: a <wbr> there, which is no
+// letter, so the name the editor reads is the name. And the longest piece
+// that cannot break, capitals counted wider, caps the size too: one word
+// never runs past the column, however short the whole is (the owner,
+// 28 November 2026: the name ran off a desktop's right edge, the flag on a
+// line of its own).
+const joins = /([•·|/—–])/u;
+const pieces = title.split(joins).filter(Boolean);
+const word = Math.max(4, ...title.split(/[\s•·|/—–]+/u).map((one) => [...one].reduce((n, letter) => n + (letter !== letter.toLowerCase() ? 1.3 : 1), 0)));
 
 // The ground: the document's field, in the lacquer's colours or its own.
 const field = (typeof design.field === 'string' ? design.field : '') as Field | '';
@@ -81,7 +91,7 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
   <div class="hx__in">
     <div class="hx__words">
       {block.text('eyebrow') && <p class="label hx__eyebrow" {...{ ...block.at('eyebrow'), ...block.lang('eyebrow') }}>{block.text('eyebrow')}</p>}
-      {title && <h1 class="hx__title" data-fit-lines="2" style={`--chars:${chars}`} {...{ ...block.at('title'), ...block.lang('title') }}>{title}</h1>}
+      {title && <h1 class="hx__title" data-fit-lines="2" style={`--chars:${chars}; --word:${Math.ceil(word)}`} {...{ ...block.at('title'), ...block.lang('title') }}>{pieces.map((piece) => (joins.test(piece) ? <Fragment>{piece}<wbr /></Fragment> : piece))}</h1>}
       {block.text('lead') && <p class="hx__lead" {...{ ...block.at('lead'), ...block.lang('lead') }}>{block.text('lead')}</p>}
       {
         (block.text('cta_label') || block.text('more_label')) && (
@@ -193,6 +203,9 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
 
   .hx__words {
     display: grid;
+    /* one column of the container's width: an auto track grew to the
+       longest word of the name and took the heading past the column */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
     justify-items: start;
     /* the name is sized against this column: container units below */
@@ -216,7 +229,7 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
   .hx__title {
     max-inline-size: 100%;
     font-family: var(--font-display);
-    font-size: clamp(1.6rem, calc(380cqi / var(--chars, 12)), var(--step-6));
+    font-size: clamp(1.6rem, min(calc(380cqi / var(--chars, 12)), calc(100cqi / (var(--word, 6) * 0.56))), var(--step-6));
     overflow-wrap: break-word;
     font-weight: 400;
     line-height: var(--leading-display);
@@ -375,13 +388,17 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
     /* Sized to two lines by its length (and the script below); cut at two
        only as the last resort, where no script runs. */
     .hx__title {
-      font-size: clamp(1.5rem, calc(360cqi / var(--chars, 12)), 2.9rem);
+      font-size: clamp(1.5rem, min(calc(360cqi / var(--chars, 12)), calc(100cqi / (var(--word, 6) * 0.56))), 2.9rem);
       line-height: 1.04;
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
       line-clamp: 2;
       overflow: hidden;
+      /* the cut at the padding's edge, room for an Ä's dots and a g's tail,
+         given back by the margin */
+      padding-block: 0.06em 0.12em;
+      margin-block: -0.06em -0.12em;
     }
 
     .hx__lead {
@@ -443,13 +460,22 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
     title.style.setProperty('-webkit-line-clamp', 'none');
     title.style.setProperty('line-clamp', 'none');
     title.style.display = 'block';
+    // Measured unbroken inside a word: a word wider than the column is a size
+    // too large, not a word to cut in two.
+    title.style.overflowWrap = 'normal';
     let size = parseFloat(getComputedStyle(title).fontSize);
-    const lines = () => Math.round(title.getBoundingClientRect().height / (parseFloat(getComputedStyle(title).lineHeight) || size * 1.05));
+    const lines = () => {
+      const style = getComputedStyle(title);
+      const tall = title.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      return Math.round(tall / (parseFloat(style.lineHeight) || size * 1.05));
+    };
+    const wide = () => title.scrollWidth > title.clientWidth + 1;
     let guard = 24;
-    while (lines() > most && size > 18 && guard-- > 0) {
+    while ((lines() > most || wide()) && size > 18 && guard-- > 0) {
       size *= 0.94;
       title.style.fontSize = `${size}px`;
     }
+    title.style.removeProperty('overflow-wrap');
     title.style.removeProperty('-webkit-line-clamp');
     title.style.removeProperty('line-clamp');
     title.style.removeProperty('display');

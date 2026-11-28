@@ -197,7 +197,12 @@ const markLetters = Math.max(4, longest);
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    padding-block-end: 0.08em;
+    /* The cut is drawn at the padding's edge, and the lines are tighter than
+       the face: room above for Ä and É, below for g and y, given back by the
+       margin, so the name sits where it did (the owner, 28 November 2026:
+       «Fancy Nails» had its y cut off at the foot). */
+    padding-block: 0.12em 0.2em;
+    margin-block: -0.12em -0.12em;
   }
 
   .foot__tagline {

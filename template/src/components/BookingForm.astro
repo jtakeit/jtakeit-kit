@@ -217,17 +217,21 @@ const Sheet = flow ? 'dialog' : 'div';
 
 <div class="bk" data-bk>
   {
-    /* Where the form was: a short band and one «Book». Without a script it
-       is a link to the same page with `?book`, which opens the flow once
-       the script runs; the sheet is the same form either way. Its words are
-       the template's, as the form's are: fixed. */
+    /* Where the form was: a short band and one «Book». A link to `#book`, as
+       the hero's and the header's: the script opens the flow on it, and one
+       tapped before the script ran is opened by it on arrival — the sheet is
+       the same form either way. Not `?book=service`: a page shown in a frame
+       (the teaser, the panel's previews) is kept from leaving itself, and
+       only a link to a place on the same page is let through, so the band's
+       «Jetzt buchen» did nothing there (the owner, 28 November 2026). Its
+       words are the template's, as the form's are: fixed. */
     flow && (
       <div class="launch" data-measure={measureOf(surface)}>
         <div class="launch-words">
           <p class="launch-title" data-jtk-fixed>{said.launchTitle}</p>
           <p class="launch-lead" data-jtk-fixed>{said.launchLead}</p>
         </div>
-        <a class="launch-go" href="?book=service" data-bk-open data-jtk-fixed>{said.launchGo}<span aria-hidden="true">→</span></a>
+        <a class="launch-go" href="#book" data-bk-open data-jtk-fixed>{said.launchGo}<span aria-hidden="true">→</span></a>
       </div>
     )
   }

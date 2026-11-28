@@ -422,17 +422,24 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
   }
 
   /* Every card one size: the name's size by its length, three lines at most,
-     the rest cut — the editor shows it whole (the owner, 27 November 2026). */
+     the rest cut — the editor shows it whole (the owner, 27 November 2026).
+     The cut is drawn at the padding's edge: the lines a little apart (1.15,
+     not 1.1), so a g's tail and the Ä of the line under it never share a
+     strip, and that strip inside the cut, given back by the margin — «Nagel-
+     verlängerung» and «Gel-Lack» had their g cut (the owner, 28 November 2026). */
   .menu__title {
+    --bleed: 0.05em;
     font-size: var(--step-2);
-    line-height: 1.1;
+    line-height: 1.15;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
     overflow: hidden;
     overflow-wrap: anywhere;
-    min-block-size: calc(3 * 1.1em);
+    padding-block: var(--bleed);
+    margin-block: calc(-1 * var(--bleed));
+    min-block-size: calc(3 * 1.15em + 2 * var(--bleed));
   }
 
   .menu__title[data-size='m'] {
@@ -442,7 +449,7 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
   .menu__title[data-size='s'] {
     font-size: var(--step-0);
     line-height: 1.2;
-    min-block-size: calc(3 * 1.2em);
+    min-block-size: calc(3 * 1.2em + 2 * var(--bleed));
   }
 
   .menu__about {
@@ -512,7 +519,7 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
   .menu__card--text .menu__title {
     grid-area: title;
     min-block-size: 0;
-    margin-block-start: 1.75rem;
+    margin-block-start: calc(1.75rem - var(--bleed));
   }
 
   .menu__card--text .menu__foot {
@@ -795,7 +802,7 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
       grid-template-areas: 'price thumb' 'title title';
     }
     .menu__card--text .menu__title {
-      margin-block-start: 1rem;
+      margin-block-start: calc(1rem - var(--bleed));
     }
     .menu__title {
       font-size: var(--step-1);
