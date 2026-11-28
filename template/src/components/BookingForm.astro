@@ -121,9 +121,19 @@ interface Props {
   ui?: boolean | string;
   /** What the form is drawn on (src/lib/measure.ts): a filled surface, the object measure, by default. */
   surface?: Surface;
+  /**
+   * The band's words where the page's content gives them (the owner, 28
+   * November 2026: «Book online» could not be edited in the panel): each its
+   * text and its annotation (`block.at(...)` with `block.lang(...)`). One not
+   * given, or empty, is the template's own, fixed.
+   */
+  launch?: { title?: Said; lead?: Said; go?: Said };
 }
 
-const { services, resources = [], locale, siteLocale = '', daysAhead = 30, combine = false, currency = site.currency, scale = '', kind = '', open = [], ui = true, surface = 'filled' } = Astro.props;
+/** A word of the content: what it says, and its annotation. */
+type Said = { text: string; attrs?: Record<string, string | undefined> };
+
+const { services, resources = [], locale, siteLocale = '', daysAhead = 30, combine = false, currency = site.currency, scale = '', kind = '', open = [], ui = true, surface = 'filled', launch = {} } = Astro.props;
 
 // The flow draws its own pieces over the plain form; the kit's look is for a
 // form in place.
@@ -224,14 +234,19 @@ const Sheet = flow ? 'dialog' : 'div';
        (the teaser, the panel's previews) is kept from leaving itself, and
        only a link to a place on the same page is let through, so the band's
        «Jetzt buchen» did nothing there (the owner, 28 November 2026). Its
-       words are the template's, as the form's are: fixed. */
+       words are the content's where the section gives them (`launch`), each
+       annotated, so the owner edits them in the panel; else the template's,
+       fixed. */
     flow && (
       <div class="launch" data-measure={measureOf(surface)}>
         <div class="launch-words">
-          <p class="launch-title" data-jtk-fixed>{said.launchTitle}</p>
-          <p class="launch-lead" data-jtk-fixed>{said.launchLead}</p>
+          {launch.title?.text ? <p class="launch-title" {...launch.title.attrs}>{launch.title.text}</p> : <p class="launch-title" data-jtk-fixed>{said.launchTitle}</p>}
+          {launch.lead?.text ? <p class="launch-lead" {...launch.lead.attrs}>{launch.lead.text}</p> : <p class="launch-lead" data-jtk-fixed>{said.launchLead}</p>}
         </div>
-        <a class="launch-go" href="#book" data-bk-open data-jtk-fixed>{said.launchGo}<span aria-hidden="true">→</span></a>
+        <a class="launch-go" href="#book" data-bk-open>
+          {launch.go?.text ? <span {...launch.go.attrs}>{launch.go.text}</span> : <span data-jtk-fixed>{said.launchGo}</span>}
+          <span aria-hidden="true">→</span>
+        </a>
       </div>
     )
   }

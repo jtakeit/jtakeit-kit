@@ -290,6 +290,11 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
             scale={typeof settings.scale === 'string' ? settings.scale : ''}
             kind={typeof settings.kind === 'string' ? settings.kind : ''}
             currency={site.currency || undefined}
+            launch={{
+              title: { text: block.text('book_title'), attrs: { ...block.at('book_title'), ...block.lang('book_title') } },
+              lead: { text: block.text('book_lead'), attrs: { ...block.at('book_lead'), ...block.lang('book_lead') } },
+              go: { text: block.text('book_label'), attrs: { ...block.at('book_label'), ...block.lang('book_label') } },
+            }}
           />
         </div>
       )

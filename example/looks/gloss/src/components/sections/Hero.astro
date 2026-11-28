@@ -26,8 +26,18 @@
  * the lead in three, and the buttons, which a 390×844 screen shows without a
  * scroll (the owner, 24 November 2026). A wider screen keeps the photograph on the
  * right.
+ *
+ * No photograph of its own, and the page's posts (its gallery) three or more:
+ * the first three stand where the photograph would — one large, two beside
+ * it — over a link to the posts further down (`#gallery`), said by the
+ * business's handle (the owner, 28 November 2026: «the photographs at the
+ * very top, for the client and the owner alike, the hero no taller»). They
+ * are the gallery's first three, annotated as the gallery's pictures: a tap in
+ * the panel opens that picture, and a change in the gallery is a change here
+ * (the owner, 28 November 2026). The Instagram link then leaves the
+ * words — the posts' link says the handle.
  */
-import type { Block } from '@jtakeit/kit/content';
+import type { Block, Page } from '@jtakeit/kit/content';
 import Shot from '../Shot.astro';
 import Button from '../site/Button.astro';
 import HeroField from '../motion/HeroField.astro';
@@ -39,11 +49,16 @@ import design from '../../../jtk/design.json';
 
 interface Props {
   block: Block;
+  page?: Page;
   locale: string;
 }
 
-const { block, locale } = Astro.props;
+const { block, page, locale } = Astro.props;
 const shot = block.picture('image');
+// The posts' first three, where the hero has no photograph of its own.
+const gallery = page?.blocks.find((one) => one.type === 'gallery');
+const posts = gallery ? gallery.gallery('images').filter((one) => one.src) : [];
+const trio = !shot.src && posts.length >= 3 ? posts.slice(0, 3) : [];
 /** A link of the content, in this page's language. */
 const go = (href: string): string => {
   if (!href.startsWith('/') || href.startsWith('//')) return linkTo(href);
@@ -78,9 +93,12 @@ const painted = field !== '';
 const social = site.facts(locale).rows('social');
 const insta = social.find((row) => /instagram\.com/i.test(row.text('url')));
 const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1] ?? '') : '';
+// The handle the posts' link says: the gallery's own, else the contacts'.
+const theirs = String(gallery?.value('instagram') ?? '').trim().replace(/^@/, '');
+const postsHandle = /^[A-Za-z0-9._]{1,30}$/.test(theirs) ? theirs : handle;
 ---
 
-<section class:list={['hx', painted ? 'hx--painted' : 'hx--paper', !shot.src && 'hx--bare']} data-ground={painted ? 'dark' : undefined}>
+<section class:list={['hx', painted ? 'hx--painted' : 'hx--paper', !shot.src && trio.length === 0 && 'hx--bare', trio.length > 0 && 'hx--trio']} data-ground={painted ? 'dark' : undefined}>
   {
     painted && (
       <HeroField field={field as Field} colors={colors} ground="var(--lacquer-deep)" class="hx__field" grain={0.25} speed={1} />
@@ -106,7 +124,7 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
         )
       }
       {
-        insta && (
+        insta && trio.length === 0 && (
           <a class="hx__insta" href={insta.text('url')} rel="noopener me" target="_blank">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.6" />
@@ -126,6 +144,35 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
       }
     </div>
 
+    {
+      trio.length > 0 && (
+        <a class="hx__trio" href="#gallery">
+          {trio.map((one, at) => (
+            <Shot
+              name={one.src}
+              alt={one.alt}
+              lang={one.lang}
+              focus={one.focus}
+              path={one['data-jtk-path']}
+              ratio="4 / 5"
+              class={`hx__post hx__post--${at + 1}`}
+              eager={at === 0}
+              width={at === 0 ? 720 : 420}
+              sizes={at === 0 ? '(min-width: 60rem) 17rem, 40vw' : '(min-width: 60rem) 9rem, 24vw'}
+            />
+          ))}
+          <span class="hx__to-posts">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.7" />
+              <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+              <circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" />
+            </svg>
+            <span data-jtk-fixed>{postsHandle ? `@${postsHandle}` : 'Instagram'}</span>
+            <span class="hx__down" aria-hidden="true">↓</span>
+          </span>
+        </a>
+      )
+    }
     {
       shot.src && (
         <div class:list={['hx__stage', !shot.focus && 'hx__stage--top']}>
@@ -438,10 +485,145 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
     }
   }
 
+  /*
+   * The posts' three: one large and two stacked beside it, the frames the
+   * hero's photograph's, and the handle's link at their foot — no taller
+   * than the words beside them.
+   */
+  .hx__trio {
+    justify-self: end;
+    display: grid;
+    grid-template-columns: 1.62fr 1fr;
+    grid-template-rows: auto auto auto;
+    gap: clamp(0.6rem, 1vw, 0.85rem);
+    inline-size: min(100%, 27rem);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .hx__trio :global(.hx__post) {
+    margin: 0;
+    min-inline-size: 0;
+  }
+
+  .hx__trio :global(.hx__post--1) {
+    grid-row: 1 / 3;
+  }
+
+  .hx__trio :global(.hx__post--1 .shot__frame) {
+    block-size: 100%;
+    aspect-ratio: auto !important;
+  }
+
+  .hx__trio :global(.hx__post .shot__frame) {
+    border-radius: var(--r-3);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.14),
+      0 30px 60px -32px rgb(0 0 0 / 0.6);
+    overflow: hidden;
+  }
+
+  .hx--paper .hx__trio :global(.hx__post .shot__frame) {
+    box-shadow: var(--lift-shadow);
+  }
+
+  .hx__trio :global(img) {
+    transition: transform 700ms var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .hx__trio:hover :global(img) {
+      transform: scale(1.03);
+    }
+  }
+
+  .hx__to-posts {
+    grid-column: 1 / -1;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-block-start: 0.2rem;
+    padding: 0.5rem 0.95rem 0.5rem 0.8rem;
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 6%, transparent);
+    color: var(--ink-quiet);
+    font-size: 0.92rem;
+    line-height: 1.2;
+    transition:
+      color 200ms var(--ease-out),
+      border-color 200ms var(--ease-out);
+  }
+
+  .hx__trio:hover .hx__to-posts,
+  .hx__trio:focus-visible .hx__to-posts {
+    color: var(--ink);
+    border-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+
+  .hx__down {
+    transition: translate 200ms var(--ease-out);
+  }
+
+  .hx__trio:hover .hx__down {
+    translate: 0 2px;
+  }
+
+  .hx__trio:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 6px;
+    border-radius: var(--r-3);
+  }
+
+  :global(html.js) .hx__trio {
+    animation: hx-settle 1.2s var(--ease-out) both;
+  }
+
+  /* A tablet and a phone: the three in a row over the words, where the
+     photograph stands, the handle's link under them. */
+  @media (max-width: 860px) {
+    .hx__trio {
+      justify-self: stretch;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: auto auto;
+      inline-size: min(100%, 30rem);
+      margin-inline: auto;
+    }
+
+    .hx__trio :global(.hx__post--1) {
+      grid-row: auto;
+    }
+
+    .hx__trio :global(.hx__post--1 .shot__frame) {
+      aspect-ratio: 4 / 5 !important;
+    }
+
+    .hx__to-posts {
+      justify-self: center;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .hx__trio {
+      order: -1;
+      gap: 0.5rem;
+    }
+
+    .hx__trio :global(.hx__post .shot__frame) {
+      border-radius: calc(var(--r-3) * 1.2);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :global(html.js) .hx__words > *,
-    :global(html.js) .hx__stage {
+    :global(html.js) .hx__stage,
+    :global(html.js) .hx__trio {
       animation: none;
+    }
+
+    .hx__trio :global(img) {
+      transition: none;
     }
   }
 </style>
