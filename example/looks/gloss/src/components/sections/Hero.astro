@@ -147,6 +147,7 @@ const postsHandle = /^[A-Za-z0-9._]{1,30}$/.test(theirs) ? theirs : handle;
     {
       trio.length > 0 && (
         <a class="hx__trio" href="#gallery">
+          <span class="hx__trio-grid">
           {trio.map((one, at) => (
             <Shot
               name={one.src}
@@ -161,6 +162,7 @@ const postsHandle = /^[A-Za-z0-9._]{1,30}$/.test(theirs) ? theirs : handle;
               sizes={at === 0 ? '(min-width: 60rem) 17rem, 40vw' : '(min-width: 60rem) 9rem, 24vw'}
             />
           ))}
+          </span>
           <span class="hx__to-posts">
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.7" />
@@ -493,34 +495,53 @@ const postsHandle = /^[A-Za-z0-9._]{1,30}$/.test(theirs) ? theirs : handle;
   .hx__trio {
     justify-self: end;
     display: grid;
-    grid-template-columns: 1.62fr 1fr;
-    grid-template-rows: auto auto auto;
-    gap: clamp(0.6rem, 1vw, 0.85rem);
+    gap: clamp(0.7rem, 1.2vw, 1rem);
     inline-size: min(100%, 27rem);
     color: inherit;
     text-decoration: none;
   }
 
+  /*
+   * The frames are the grid's, never the pictures': one large and two beside
+   * it, each filling its cell whole, the picture cropped to it — a tall
+   * photograph or a wide one leaves no gap and grows no frame (the owner,
+   * 28 November 2026: «always the largest; size the picture, not the
+   * frame»). The grid's proportion is the cells': the two at 4:5 stacked,
+   * the large one their height.
+   */
+  .hx__trio-grid {
+    display: grid;
+    grid-template-columns: 1.62fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: clamp(0.6rem, 1vw, 0.85rem);
+    aspect-ratio: 1.05 / 1;
+  }
+
   .hx__trio :global(.hx__post) {
     margin: 0;
     min-inline-size: 0;
+    min-block-size: 0;
+    block-size: 100%;
   }
 
   .hx__trio :global(.hx__post--1) {
     grid-row: 1 / 3;
   }
 
-  .hx__trio :global(.hx__post--1 .shot__frame) {
-    block-size: 100%;
-    aspect-ratio: auto !important;
-  }
-
   .hx__trio :global(.hx__post .shot__frame) {
+    aspect-ratio: auto !important;
+    block-size: 100%;
     border-radius: var(--r-3);
     box-shadow:
       0 0 0 1px rgb(255 255 255 / 0.14),
       0 30px 60px -32px rgb(0 0 0 / 0.6);
     overflow: hidden;
+  }
+
+  .hx__trio :global(.hx__post img) {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
   }
 
   .hx--paper .hx__trio :global(.hx__post .shot__frame) {
@@ -538,7 +559,6 @@ const postsHandle = /^[A-Za-z0-9._]{1,30}$/.test(theirs) ? theirs : handle;
   }
 
   .hx__to-posts {
-    grid-column: 1 / -1;
     justify-self: start;
     display: inline-flex;
     align-items: center;
@@ -585,18 +605,19 @@ const postsHandle = /^[A-Za-z0-9._]{1,30}$/.test(theirs) ? theirs : handle;
   @media (max-width: 860px) {
     .hx__trio {
       justify-self: stretch;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      grid-template-rows: auto auto;
       inline-size: min(100%, 30rem);
       margin-inline: auto;
     }
 
-    .hx__trio :global(.hx__post--1) {
-      grid-row: auto;
+    /* Three in a row, each 4:5. */
+    .hx__trio-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: 1fr;
+      aspect-ratio: 2.4 / 1;
     }
 
-    .hx__trio :global(.hx__post--1 .shot__frame) {
-      aspect-ratio: 4 / 5 !important;
+    .hx__trio :global(.hx__post--1) {
+      grid-row: auto;
     }
 
     .hx__to-posts {
@@ -607,6 +628,10 @@ const postsHandle = /^[A-Za-z0-9._]{1,30}$/.test(theirs) ? theirs : handle;
   @media (max-width: 40rem) {
     .hx__trio {
       order: -1;
+      gap: 0.6rem;
+    }
+
+    .hx__trio-grid {
       gap: 0.5rem;
     }
 
