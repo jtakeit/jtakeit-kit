@@ -204,20 +204,51 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
                 </div>
                 {
                   options.length > 0 && (
-                    <ul class="menu__options">
-                      {options.slice(0, 4).map((one) => (
-                        <li>
-                          <span class="menu__option" {...one.fields.at('variant')}>{one.fields.text('variant')}</span>
-                          <span class="menu__option-price" {...one.fields.at('costs')}>{site.money(one.fields.value('costs'), locale)}</span>
+                    <ul class="menu__options" data-options>
+                      {options.map((one, at) => {
+                        // Each option is its own entry (wiki/126), drawn whole on its
+                        // row: its name, its option, how long and how much, each
+                        // annotated, so the visual editor reaches every one — the
+                        // card's head draws the first's (kv.nails.kv, 28 November
+                        // 2026: 52 services, 27 fields no page carried). The name is
+                        // said to a screen reader, «Design · up to length 2»; what
+                        // the card's head shows for the service, its line and its
+                        // photograph, an option past the first carries unseen.
+                        const own = one.fields.picture('photo');
+                        const minutes = one.fields.value('takes');
+                        return (
+                          <li id={at > 0 ? rowId(one) || undefined : undefined} hidden={at >= 4 ? true : undefined} data-option-more={at >= 4 ? '' : undefined}>
+                            <span class="menu__option">
+                              {at > 0 && (
+                                <span class="menu__unseen" {...{ ...one.fields.at('title'), ...one.fields.lang('title') }}>
+                                  {one.fields.text('title')}
+                                </span>
+                              )}
+                              {at > 0 && <span class="menu__unseen">, </span>}
+                              <span {...one.fields.at('variant')}>{one.fields.text('variant')}</span>
+                            </span>
+                            {typeof minutes === 'number' && <span class="menu__option-takes" {...one.fields.at('takes')}>{length(minutes)}</span>}
+                            <span class="menu__option-price" {...one.fields.at('costs')}>{site.money(one.fields.value('costs'), locale)}</span>
+                            {at > 0 && one.fields.text('about') && (
+                              <span hidden {...{ ...one.fields.at('about'), ...one.fields.lang('about') }}>{one.fields.text('about')}</span>
+                            )}
+                            {at > 0 && own.src && <span hidden data-jtk-path={own['data-jtk-path']} />}
+                          </li>
+                        );
+                      })}
+                      {options.length > 4 && (
+                        <li class="menu__option-more">
+                          <button type="button" class="menu__option-open" aria-expanded="false" data-options-open>
+                            +{options.length - 4}
+                          </button>
                         </li>
-                      ))}
-                      {options.length > 4 && <li class="menu__option-more">+{options.length - 4}</li>}
+                      )}
                     </ul>
                   )
                 }
                 {fields.text('about') && <p class="menu__about" {...{ ...fields.at('about'), ...fields.lang('about') }}>{fields.text('about')}</p>}
                 <div class="menu__foot">
-                  {typeof takes === 'number' && (
+                  {typeof takes === 'number' && options.length === 0 && (
                     <span class="menu__takes" {...fields.at('takes')}>
                       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M8 4.6V8l2.2 1.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
                       {length(takes)}
@@ -503,7 +534,7 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     border-radius: 999px;
   }
 
-  /* A service's options on its card, at most four, the rest counted. */
+  /* A service's options on its card, four shown, the rest behind «+N». */
   .menu__options {
     display: grid;
     gap: 0.25rem;
@@ -520,10 +551,50 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     gap: 0.75rem;
   }
 
+  .menu__options li[hidden] {
+    display: none;
+  }
+
   .menu__option {
+    flex: 1 1 auto;
+    min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .menu__option-takes {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+  }
+
+  /* Said to a screen reader, not drawn: an option's name, «Design, up to length 2». */
+  .menu__unseen {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .menu__option-open {
+    padding: 0.15rem 0.5rem;
+    margin-inline-start: -0.5rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .menu__option-open:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
   }
 
   .menu__option-price {
@@ -766,6 +837,17 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     for (const one of section.querySelectorAll<HTMLButtonElement>('[data-group]')) one.setAttribute('aria-selected', one === chip ? 'true' : 'false');
     for (const card of section.querySelectorAll<HTMLElement>('.menu__card[data-run]')) card.hidden = card.dataset.run !== chip.dataset.group;
     section.querySelector<HTMLElement>('[data-rail-track]')?.scrollTo({ left: 0 });
+  });
+
+  // «+N» on a card: the rest of its options, and the button gone.
+  document.addEventListener('click', (event) => {
+    const more = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-options-open]');
+    if (!more) return;
+    const list = more.closest('[data-options]');
+    if (!list) return;
+    for (const row of list.querySelectorAll<HTMLElement>('[data-option-more]')) row.hidden = false;
+    more.setAttribute('aria-expanded', 'true');
+    more.closest('li')?.remove();
   });
 
   // Delegated: one listener for every card's «Book».
