@@ -1638,9 +1638,16 @@ const Sheet = flow ? 'dialog' : 'div';
   .form :global(.day[data-free] .day-dot) {
     background: var(--accent);
   }
+  /* A day closed or full: its number struck and quieter, never faded — a
+     faded day read at 2:1 against the sheet, under WCAG's 4.5 (the kit's
+     audit, 29 November 2026). */
   .form :global(.day.is-off) {
-    opacity: 0.38;
     border-style: dashed;
+  }
+  .form :global(.day.is-off .day-n) {
+    color: var(--ink-quiet);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
   }
   .form :global(.day[aria-pressed='true']) {
     opacity: 1;

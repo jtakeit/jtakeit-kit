@@ -757,7 +757,7 @@ function attach(form: HTMLFormElement): void {
       const out: string[] = [];
       for (let d = floor; d <= end; d = plus(d, 1)) {
         const value = ymd(d);
-        out.push(`<button type="button" class="day" data-bk-day="${value}" data-month="${esc(monthOf.format(d))}"><span class="day-wd">${esc(weekday.format(d).replace(/\.$/, ''))}</span><span class="day-n">${d.getDate()}</span><span class="day-dot" aria-hidden="true"></span></button>`);
+        out.push(`<button type="button" class="day" data-bk-day="${value}" data-month="${esc(monthOf.format(d))}"><span class="day-wd">${esc(weekday.format(d).replace(/\.$/, ''))}</span> <span class="day-n">${d.getDate()}</span><span class="day-dot" aria-hidden="true"></span></button>`);
       }
       stripRow.innerHTML = out.join('');
     }
@@ -770,7 +770,10 @@ function attach(form: HTMLFormElement): void {
       const on = value === day.value;
       button.classList.toggle('is-off', shut || full);
       button.setAttribute('aria-pressed', String(on));
-      button.setAttribute('aria-label', `${fullDay.format(d)}${shut ? `, ${said.closed}` : full ? `, ${said.full}` : ''}`);
+      // What it shows first, then the whole date: a name that holds the
+      // visible words (WCAG 2.5.3), so a voice saying «Sun 29» finds it.
+      const shown = `${weekday.format(d).replace(/\.$/, '')} ${d.getDate()}`;
+      button.setAttribute('aria-label', `${shown}, ${fullDay.format(d)}${shut ? `, ${said.closed}` : full ? `, ${said.full}` : ''}`);
       button.toggleAttribute('data-free', Boolean(firstFree));
     }
     markMonth();
