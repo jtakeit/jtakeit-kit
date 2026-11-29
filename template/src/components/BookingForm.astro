@@ -1644,7 +1644,7 @@ const Sheet = flow ? 'dialog' : 'div';
   .form :global(.day.is-off) {
     border-style: dashed;
   }
-  .form :global(.day.is-off .day-n) {
+  .form :global(.day.is-off:not([aria-pressed='true']) .day-n) {
     color: var(--ink-quiet);
     text-decoration: line-through;
     text-decoration-thickness: 1px;
