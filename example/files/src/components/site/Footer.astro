@@ -68,18 +68,21 @@ const tagline = footer.text('tagline');
 // in letters, and the size the line's width gives that many — about 0.58 em
 // a letter in the display face — never larger than the lettering's own.
 const words = name.trim().split(/\s+/).filter(Boolean);
-const lettersOf = (some: string[]) => [...some.join(' ')].length;
+// Capitals counted wider, as the hero counts them (the owner, 28 November
+// 2026: «MANICURA • PEDICURA • MADRID» was sized as lowercase and ran into
+// a third line, cut with its top showing).
+const lettersOf = (some: string[]) => [...some.join(' ')].reduce((n, letter) => n + (letter !== letter.toLowerCase() ? 1.3 : 1), 0);
 let longest = lettersOf(words);
 for (let cut = 1; cut < words.length; cut += 1) {
   longest = Math.min(longest, Math.max(lettersOf(words.slice(0, cut)), lettersOf(words.slice(cut))));
 }
-const markLetters = Math.max(4, longest);
+const markLetters = Math.max(4, Math.ceil(longest));
 ---
 
 <footer class="foot">
   <div class="foot__in">
     <div class="foot__top">
-      <p class="foot__mark" aria-hidden="true" style={`--letters: ${markLetters}`} {...facts.at('name')}>{name}</p>
+      <p class="foot__mark" aria-hidden="true" data-fit-lines="2" style={`--letters: ${markLetters}`} {...facts.at('name')}>{name}</p>
       {
         tagline && (
           <p class="foot__tagline" {...{ ...footer.at('tagline'), ...footer.lang('tagline') }}>
@@ -292,3 +295,43 @@ const markLetters = Math.max(4, longest);
     }
   }
 </style>
+
+<script>
+  /*
+   * The name in two lines, as the hero's: the size the style guessed from
+   * its letters is held to the lines the face really made — stepped down
+   * while a third shows — once the face has loaded and again when the
+   * column changes width. Without a script the guess and the cut stand.
+   */
+  const fit = (mark: HTMLElement) => {
+    const most = Number(mark.dataset.fitLines || 2);
+    mark.style.fontSize = '';
+    // Measured whole: the cut at two lines would hide the third it looks for.
+    mark.style.setProperty('-webkit-line-clamp', 'none');
+    mark.style.setProperty('line-clamp', 'none');
+    mark.style.display = 'block';
+    let size = parseFloat(getComputedStyle(mark).fontSize);
+    const lines = () => {
+      const style = getComputedStyle(mark);
+      const tall = mark.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      return Math.round(tall / (parseFloat(style.lineHeight) || size * 0.92));
+    };
+    let guard = 30;
+    while (lines() > most && size > 16 && guard-- > 0) {
+      size *= 0.94;
+      mark.style.fontSize = `${size}px`;
+    }
+    mark.style.removeProperty('-webkit-line-clamp');
+    mark.style.removeProperty('line-clamp');
+    mark.style.removeProperty('display');
+  };
+  const all = () => document.querySelectorAll<HTMLElement>('.foot__mark[data-fit-lines]').forEach(fit);
+  document.fonts?.ready.then(all);
+  all();
+  let width = innerWidth;
+  addEventListener('resize', () => {
+    if (innerWidth === width) return;
+    width = innerWidth;
+    all();
+  }, { passive: true });
+</script>
