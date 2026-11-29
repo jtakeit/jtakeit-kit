@@ -221,6 +221,11 @@ const inPage = nav.length > 0 && nav.every((row) => /^\/?#/.test(row.text('link'
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* The cut for the ellipsis is drawn at the padding's edge, and a line of
+       1 is tighter than the face: room for a g's tail and an Ä's dots, given
+       back by the margin (the owner, 28 November 2026). */
+    padding-block: 0.15em;
+    margin-block: -0.15em;
   }
 
   .bar__mark--face {
@@ -234,6 +239,8 @@ const inPage = nav.length > 0 && nav.every((row) => /^\/?#/.test(row.text('link'
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    padding-block: 0.15em;
+    margin-block: -0.15em;
   }
   .bar__mark :global(.bar__avatar) {
     flex: none;
@@ -406,7 +413,7 @@ const inPage = nav.length > 0 && nav.every((row) => /^\/?#/.test(row.text('link'
       gap: 0.5rem;
     }
     .bar__in :global(.bar__cta) {
-      --b-h: 2.4rem;
+      --b-h: 2.75rem; /* as tall as a thumb, 44 px */
       padding-inline: 0.95rem;
     }
     .bar__in :global(.bar__cta .b__disc) {
@@ -425,6 +432,23 @@ const inPage = nav.length > 0 && nav.every((row) => /^\/?#/.test(row.text('link'
     .bar[data-open] .bar__in :global(.bar__lang) {
       order: 11;
       margin: 0 0 0.75rem;
+    }
+    /* A page that only moves within itself has no menu to move it into: the
+       switch stays in the strip, between the name and «Book» — on a phone a
+       booking page in two languages had no way to the other (27 November 2026). */
+    :global(html.js) .bar--in-page:not([data-open]) .bar__in :global(.bar__lang) {
+      display: flex;
+      flex: none;
+    }
+    .bar--in-page .bar__in :global(.bar__lang a) {
+      position: relative;
+      padding-inline: 0.45rem;
+    }
+    /* Two letters are a small thing to hit: the hit is the strip's height. */
+    .bar--in-page .bar__in :global(.bar__lang a)::after {
+      content: '';
+      position: absolute;
+      inset: -0.45rem -0.1rem;
     }
   }
 

@@ -26,8 +26,18 @@
  * the lead in three, and the buttons, which a 390×844 screen shows without a
  * scroll (the owner, 24 November 2026). A wider screen keeps the photograph on the
  * right.
+ *
+ * No photograph of its own, and the page's posts (its gallery) three or more:
+ * the first three stand where the photograph would — one large, two beside
+ * it — over a link to the posts further down (`#gallery`), said by the
+ * business's handle (the owner, 28 November 2026: «the photographs at the
+ * very top, for the client and the owner alike, the hero no taller»). They
+ * are the gallery's first three, annotated as the gallery's pictures: a tap in
+ * the panel opens that picture, and a change in the gallery is a change here
+ * (the owner, 28 November 2026). The Instagram link then leaves the
+ * words — the posts' link says the handle.
  */
-import type { Block } from '@jtakeit/kit/content';
+import type { Block, Page } from '@jtakeit/kit/content';
 import Shot from '../Shot.astro';
 import Button from '../site/Button.astro';
 import HeroField from '../motion/HeroField.astro';
@@ -39,11 +49,16 @@ import design from '../../../jtk/design.json';
 
 interface Props {
   block: Block;
+  page?: Page;
   locale: string;
 }
 
-const { block, locale } = Astro.props;
+const { block, page, locale } = Astro.props;
 const shot = block.picture('image');
+// The posts' first three, where the hero has no photograph of its own.
+const gallery = page?.blocks.find((one) => one.type === 'gallery');
+const posts = gallery ? gallery.gallery('images').filter((one) => one.src) : [];
+const trio = !shot.src && posts.length >= 3 ? posts.slice(0, 3) : [];
 /** A link of the content, in this page's language. */
 const go = (href: string): string => {
   if (!href.startsWith('/') || href.startsWith('//')) return linkTo(href);
@@ -54,6 +69,16 @@ const title = block.text('title');
 // How long the name is, for the first guess at the size that sets it in two
 // lines (the script below then fits it exactly, once the face has loaded).
 const chars = Math.max(6, [...title].length);
+// A name of words joined by a mark — «Maniküre•Pediküre•PMU•Bösel 🇩🇪»,
+// «Nails | Geneva» — may break after the mark: a <wbr> there, which is no
+// letter, so the name the editor reads is the name. And the longest piece
+// that cannot break, capitals counted wider, caps the size too: one word
+// never runs past the column, however short the whole is (the owner,
+// 28 November 2026: the name ran off a desktop's right edge, the flag on a
+// line of its own).
+const joins = /([•·|/—–])/u;
+const pieces = title.split(joins).filter(Boolean);
+const word = Math.max(4, ...title.split(/[\s•·|/—–]+/u).map((one) => [...one].reduce((n, letter) => n + (letter !== letter.toLowerCase() ? 1.3 : 1), 0)));
 
 // The ground: the document's field, in the lacquer's colours or its own.
 const field = (typeof design.field === 'string' ? design.field : '') as Field | '';
@@ -68,9 +93,12 @@ const painted = field !== '';
 const social = site.facts(locale).rows('social');
 const insta = social.find((row) => /instagram\.com/i.test(row.text('url')));
 const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1] ?? '') : '';
+// The handle the posts' link says: the gallery's own, else the contacts'.
+const theirs = String(gallery?.value('instagram') ?? '').trim().replace(/^@/, '');
+const postsHandle = /^[A-Za-z0-9._]{1,30}$/.test(theirs) ? theirs : handle;
 ---
 
-<section class:list={['hx', painted ? 'hx--painted' : 'hx--paper', !shot.src && 'hx--bare']} data-ground={painted ? 'dark' : undefined}>
+<section class:list={['hx', painted ? 'hx--painted' : 'hx--paper', !shot.src && trio.length === 0 && 'hx--bare', trio.length > 0 && 'hx--trio']} data-ground={painted ? 'dark' : undefined}>
   {
     painted && (
       <HeroField field={field as Field} colors={colors} ground="var(--lacquer-deep)" class="hx__field" grain={0.25} speed={1} />
@@ -81,7 +109,7 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
   <div class="hx__in">
     <div class="hx__words">
       {block.text('eyebrow') && <p class="label hx__eyebrow" {...{ ...block.at('eyebrow'), ...block.lang('eyebrow') }}>{block.text('eyebrow')}</p>}
-      {title && <h1 class="hx__title" data-fit-lines="2" style={`--chars:${chars}`} {...{ ...block.at('title'), ...block.lang('title') }}>{title}</h1>}
+      {title && <h1 class="hx__title" data-fit-lines="2" style={`--chars:${chars}; --word:${Math.ceil(word)}`} {...{ ...block.at('title'), ...block.lang('title') }}>{pieces.map((piece) => (joins.test(piece) ? <Fragment>{piece}<wbr /></Fragment> : piece))}</h1>}
       {block.text('lead') && <p class="hx__lead" {...{ ...block.at('lead'), ...block.lang('lead') }}>{block.text('lead')}</p>}
       {
         (block.text('cta_label') || block.text('more_label')) && (
@@ -96,7 +124,7 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
         )
       }
       {
-        insta && (
+        insta && trio.length === 0 && (
           <a class="hx__insta" href={insta.text('url')} rel="noopener me" target="_blank">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.6" />
@@ -116,6 +144,37 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
       }
     </div>
 
+    {
+      trio.length > 0 && (
+        <a class="hx__trio" href="#gallery">
+          <span class="hx__trio-grid">
+          {trio.map((one, at) => (
+            <Shot
+              name={one.src}
+              alt={one.alt}
+              lang={one.lang}
+              focus={one.focus}
+              path={one['data-jtk-path']}
+              ratio="4 / 5"
+              class={`hx__post hx__post--${at + 1}`}
+              eager={at === 0}
+              width={at === 0 ? 720 : 420}
+              sizes={at === 0 ? '(min-width: 60rem) 17rem, 40vw' : '(min-width: 60rem) 9rem, 24vw'}
+            />
+          ))}
+          </span>
+          <span class="hx__to-posts">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.7" />
+              <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+              <circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" />
+            </svg>
+            <span data-jtk-fixed>{postsHandle ? `@${postsHandle}` : 'Instagram'}</span>
+            <span class="hx__down" aria-hidden="true">↓</span>
+          </span>
+        </a>
+      )
+    }
     {
       shot.src && (
         <div class:list={['hx__stage', !shot.focus && 'hx__stage--top']}>
@@ -193,6 +252,9 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
 
   .hx__words {
     display: grid;
+    /* one column of the container's width: an auto track grew to the
+       longest word of the name and took the heading past the column */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
     justify-items: start;
     /* the name is sized against this column: container units below */
@@ -216,7 +278,7 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
   .hx__title {
     max-inline-size: 100%;
     font-family: var(--font-display);
-    font-size: clamp(1.6rem, calc(380cqi / var(--chars, 12)), var(--step-6));
+    font-size: clamp(1.6rem, min(calc(380cqi / var(--chars, 12)), calc(100cqi / (var(--word, 6) * 0.56))), var(--step-6));
     overflow-wrap: break-word;
     font-weight: 400;
     line-height: var(--leading-display);
@@ -375,13 +437,17 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
     /* Sized to two lines by its length (and the script below); cut at two
        only as the last resort, where no script runs. */
     .hx__title {
-      font-size: clamp(1.5rem, calc(360cqi / var(--chars, 12)), 2.9rem);
+      font-size: clamp(1.5rem, min(calc(360cqi / var(--chars, 12)), calc(100cqi / (var(--word, 6) * 0.56))), 2.9rem);
       line-height: 1.04;
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
       line-clamp: 2;
       overflow: hidden;
+      /* the cut at the padding's edge, room for an Ä's dots and a g's tail,
+         given back by the margin */
+      padding-block: 0.06em 0.12em;
+      margin-block: -0.06em -0.12em;
     }
 
     .hx__lead {
@@ -404,10 +470,185 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
     }
   }
 
+  /*
+   * No photograph (the owner, 27 November 2026: the hero is the name and the
+   * lacquer): on a tablet and a phone the hero is still the whole first
+   * screen, the words at its foot and the moving ground above them where the
+   * photograph stood — the scrim then darkens the foot, not the top.
+   */
+  @media (max-width: 860px) {
+    .hx--bare {
+      align-items: end;
+      min-block-size: var(--screen, 100svh);
+    }
+
+    .hx--bare .hx__scrim {
+      background: linear-gradient(0deg, color-mix(in srgb, var(--lacquer-deep) 78%, transparent) 0%, color-mix(in srgb, var(--lacquer-deep) 40%, transparent) 45%, transparent 72%);
+    }
+  }
+
+  /*
+   * The posts' three: one large and two stacked beside it, the frames the
+   * hero's photograph's, and the handle's link at their foot — no taller
+   * than the words beside them.
+   */
+  .hx__trio {
+    justify-self: end;
+    display: grid;
+    gap: clamp(0.7rem, 1.2vw, 1rem);
+    inline-size: min(100%, 27rem);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /*
+   * The frames are the grid's, never the pictures': one large and two beside
+   * it, each filling its cell whole, the picture cropped to it — a tall
+   * photograph or a wide one leaves no gap and grows no frame (the owner,
+   * 28 November 2026: «always the largest; size the picture, not the
+   * frame»). The grid's proportion is the cells': the two at 4:5 stacked,
+   * the large one their height.
+   */
+  .hx__trio-grid {
+    display: grid;
+    grid-template-columns: 1.62fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: clamp(0.6rem, 1vw, 0.85rem);
+    aspect-ratio: 1.05 / 1;
+  }
+
+  .hx__trio :global(.hx__post) {
+    margin: 0;
+    min-inline-size: 0;
+    min-block-size: 0;
+    block-size: 100%;
+  }
+
+  .hx__trio :global(.hx__post--1) {
+    grid-row: 1 / 3;
+  }
+
+  .hx__trio :global(.hx__post .shot__frame) {
+    aspect-ratio: auto !important;
+    block-size: 100%;
+    border-radius: var(--r-3);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.14),
+      0 30px 60px -32px rgb(0 0 0 / 0.6);
+    overflow: hidden;
+  }
+
+  .hx__trio :global(.hx__post img) {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .hx--paper .hx__trio :global(.hx__post .shot__frame) {
+    box-shadow: var(--lift-shadow);
+  }
+
+  .hx__trio :global(img) {
+    transition: transform 700ms var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .hx__trio:hover :global(img) {
+      transform: scale(1.03);
+    }
+  }
+
+  .hx__to-posts {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-block-start: 0.2rem;
+    padding: 0.5rem 0.95rem 0.5rem 0.8rem;
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 6%, transparent);
+    color: var(--ink-quiet);
+    font-size: 0.92rem;
+    line-height: 1.2;
+    transition:
+      color 200ms var(--ease-out),
+      border-color 200ms var(--ease-out);
+  }
+
+  .hx__trio:hover .hx__to-posts,
+  .hx__trio:focus-visible .hx__to-posts {
+    color: var(--ink);
+    border-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+
+  .hx__down {
+    transition: translate 200ms var(--ease-out);
+  }
+
+  .hx__trio:hover .hx__down {
+    translate: 0 2px;
+  }
+
+  .hx__trio:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 6px;
+    border-radius: var(--r-3);
+  }
+
+  :global(html.js) .hx__trio {
+    animation: hx-settle 1.2s var(--ease-out) both;
+  }
+
+  /* A tablet and a phone: the three in a row over the words, where the
+     photograph stands, the handle's link under them. */
+  @media (max-width: 860px) {
+    .hx__trio {
+      justify-self: stretch;
+      inline-size: min(100%, 30rem);
+      margin-inline: auto;
+    }
+
+    /* Three in a row, each 4:5. */
+    .hx__trio-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: 1fr;
+      aspect-ratio: 2.4 / 1;
+    }
+
+    .hx__trio :global(.hx__post--1) {
+      grid-row: auto;
+    }
+
+    .hx__to-posts {
+      justify-self: center;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .hx__trio {
+      order: -1;
+      gap: 0.6rem;
+    }
+
+    .hx__trio-grid {
+      gap: 0.5rem;
+    }
+
+    .hx__trio :global(.hx__post .shot__frame) {
+      border-radius: calc(var(--r-3) * 1.2);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :global(html.js) .hx__words > *,
-    :global(html.js) .hx__stage {
+    :global(html.js) .hx__stage,
+    :global(html.js) .hx__trio {
       animation: none;
+    }
+
+    .hx__trio :global(img) {
+      transition: none;
     }
   }
 </style>
@@ -426,13 +667,22 @@ const handle = insta ? (/instagram\.com\/([^/?#]+)/i.exec(insta.text('url'))?.[1
     title.style.setProperty('-webkit-line-clamp', 'none');
     title.style.setProperty('line-clamp', 'none');
     title.style.display = 'block';
+    // Measured unbroken inside a word: a word wider than the column is a size
+    // too large, not a word to cut in two.
+    title.style.overflowWrap = 'normal';
     let size = parseFloat(getComputedStyle(title).fontSize);
-    const lines = () => Math.round(title.getBoundingClientRect().height / (parseFloat(getComputedStyle(title).lineHeight) || size * 1.05));
+    const lines = () => {
+      const style = getComputedStyle(title);
+      const tall = title.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      return Math.round(tall / (parseFloat(style.lineHeight) || size * 1.05));
+    };
+    const wide = () => title.scrollWidth > title.clientWidth + 1;
     let guard = 24;
-    while (lines() > most && size > 18 && guard-- > 0) {
+    while ((lines() > most || wide()) && size > 18 && guard-- > 0) {
       size *= 0.94;
       title.style.fontSize = `${size}px`;
     }
+    title.style.removeProperty('overflow-wrap');
     title.style.removeProperty('-webkit-line-clamp');
     title.style.removeProperty('line-clamp');
     title.style.removeProperty('display');

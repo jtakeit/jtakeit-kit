@@ -500,7 +500,12 @@ const vars = [
      * a floor that still reads as liquid and the budget itself. The other
      * fields are cheap enough to stay at 1.
      */
-    let quality = heavy ? (matchMedia('(pointer: coarse)').matches ? 0.6 : 0.8) : 1;
+    // A phone starts near its budget (the owner, 27 November 2026: the
+    // lacquer read softer on a phone than on a laptop — at 0.6 it drew about
+    // one sample per CSS pixel on a 3× screen); `adapt` takes it down where
+    // the frames run long, as before.
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    let quality = heavy ? (coarse ? 0.9 : 0.8) : 1;
     let spent = 0;
     let frames = 0;
     const adapt = (dt: number) => {
@@ -525,7 +530,7 @@ const vars = [
       // A field is fill-rate bound: a 3× phone at full resolution costs more
       // than the effect is worth, and nobody can see the difference. A heavy
       // one has a smaller budget, and draws at its measured quality.
-      const pixels = heavy ? 1_000_000 : 2_000_000;
+      const pixels = heavy ? (coarse ? 1_400_000 : 1_000_000) : 2_000_000;
       const budget = Math.min(1, Math.sqrt(pixels / Math.max(1, rawWidth * rawHeight))) * quality;
       const width = Math.max(1, Math.round(rawWidth * budget));
       const height = Math.max(1, Math.round(rawHeight * budget));

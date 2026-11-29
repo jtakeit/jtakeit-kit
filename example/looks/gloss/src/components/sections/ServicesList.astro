@@ -17,11 +17,15 @@
  * show; a page of the services' own draws it under its list itself
  * (`[...listing].astro`). Only there: the
  * panel's «Try booking» opens that page, and the platform's preflight books
- * through the form it finds on it. «Book» on a card chooses its service in the
- * form, by the form's own hook (`name="service"`), and brings the form up.
+ * through the form it finds on it. The form is a sheet over the page (the
+ * template's flow); where it is placed stands a short band with one «Book».
+ * «Book» on a card chooses its service in the form, by the form's own hook
+ * (`name="service"`), and opens the flow on the time — or, for a service
+ * with options, on the list at its options.
  */
 import type { Block, Page } from '@jtakeit/kit/content';
 import { bookingForm } from '@jtakeit/kit/booking';
+import { LOCALES } from '@jtakeit/kit/booking/words';
 import Shot from '../Shot.astro';
 import Button from '../site/Button.astro';
 import RailArrows from '../site/RailArrows.astro';
@@ -51,6 +55,12 @@ const headed = block.text('eyebrow') || block.text('title') || block.text('lead'
 const RowTitle = block.text('title') ? 'h3' : 'h2';
 
 // ── the booking form, where the diary books ─────────────────────────────────
+/** A price the door's `minor` leaves out — `{ minor, from: true }` — as the form's rows say it. */
+const shownCosts = (value: unknown): { amount?: number; from?: boolean } => {
+  if (typeof value !== 'object' || value === null) return {};
+  const { minor, from } = value as { minor?: unknown; from?: unknown };
+  return typeof minor === 'number' ? { amount: minor, from: from === true } : {};
+};
 const bookings = site.rolesOf('bookings');
 const settings = site.module('bookings');
 const sells = bookings?.services === 'services';
@@ -62,17 +72,55 @@ const bookingAt = sells && typeof settings.page === 'string' && settings.page !=
 const home = page !== undefined && bare(page.address) === bare(site.inLocale(locale, '/'));
 const booksHere = bookingAt !== undefined && home && bare(page.address) === bookingAt;
 const lang = langOf(locale).slice(0, 2);
-const formLocale = (['uk', 'de', 'en'].includes(lang) ? lang : 'en') as 'uk' | 'de' | 'en';
+// The form in the page's language wherever the kit has its words — it
+// had uk, de and en only here, and an Italian page's «Book» and form were
+// English (nails_byfede_, 27 November 2026).
+const formLocale = LOCALES.includes(lang) ? lang : 'en';
 const bookable = all.filter((entry) => typeof entry.fields.value('takes') === 'number');
+// The list under its groups where it has them, a group at a time; a service
+// with options one card, its options on it (jtakeit-core wiki/126).
+const runs = site.groupsOf('services', shown, locale) ?? [{ entries: shown }];
+const grouped = runs.filter((run) => run.heading !== undefined).length > 1;
+type Entry = (typeof shown)[number];
+const cardsOf = (list: Entry[]) => {
+  const out: { title: string; options: boolean; entries: Entry[] }[] = [];
+  for (const entry of list) {
+    const title = String(entry.fields.value('title') ?? '').trim().toLowerCase();
+    const option = entry.fields.text('variant') !== '';
+    const same = option ? out.find((card) => card.options && card.title === title) : undefined;
+    if (same) same.entries.push(entry);
+    else out.push({ title, options: option, entries: [entry] });
+  }
+  return out;
+};
+const cards = runs.flatMap((run, at) => cardsOf(run.entries).map((card) => ({ ...card, run: at })));
+// A row is all photographs or none (the owner, 27 November 2026): a group
+// whose every card has the business's own photograph draws them; where one
+// has none, every card of the group is a card of type, and a photograph it
+// has is a small round thumbnail beside the price, there to be tapped and
+// changed in the panel. Decided a group at a time, so a chip shows a row of
+// one kind.
+const unpictured = new Set(cards.filter((card) => !card.entries[0].fields.picture('photo').src).map((card) => card.run));
+// The name's size by its length, between the largest and the smallest, and
+// three lines at most: every card one size (the owner, 27 November 2026).
+const sizeOf = (title: string) => (title.length <= 24 ? 'l' : title.length <= 48 ? 'm' : 's');
+const formRuns = site.groupsOf('services', bookable, locale) ?? [{ entries: bookable }];
 const form = booksHere
   ? {
-      services: bookable.map((entry) => ({
-        slug: entry.baseSlug,
-        title: String(entry.fields.value('title') ?? entry.slug),
-        lang: entry.fields.lang('title').lang,
-        takes: entry.fields.value('takes') as number,
-        costs: entry.fields.minor('costs'),
-      })),
+      services: formRuns.flatMap((run) =>
+        run.entries.map((entry) => ({
+          slug: entry.baseSlug,
+          title: String(entry.fields.value('title') ?? entry.slug),
+          lang: entry.fields.lang('title').lang,
+          takes: entry.fields.value('takes') as number,
+          costs: entry.fields.minor('costs'),
+          // The price as the list says it where `costs` cannot: a «from» price is
+          // no amount to add up, so `minor` leaves it out — the form's rows show it.
+          ...shownCosts(entry.fields.value('costs')),
+          group: run.heading?.text,
+          variant: entry.fields.text('variant') || undefined,
+        })),
+      ),
       resources: bookings?.resources
         ? site.entries(bookings.resources, { locale }).map((entry) => ({
             slug: entry.baseSlug,
@@ -104,35 +152,110 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     <RailArrows for="services-rail" locale={locale} />
     </div>
 
+    {
+      grouped && (
+        <div class="menu__groups" role="tablist" data-groups data-reveal="float">
+          {runs.map((run, at) => (
+            <button type="button" role="tab" class="menu__group" aria-selected={at === 0 ? 'true' : 'false'} data-group={at} {...(run.heading?.at ?? {})}>
+              {run.heading?.text ?? '…'}
+            </button>
+          ))}
+        </div>
+      )
+    }
+
     <div class="menu__rail" id="services-rail" data-rail data-reveal="float">
     <ul class="menu__cards" data-rail-track>
       {
-        shown.map((entry) => {
+        cards.map((card) => {
+          const entry = card.entries[0];
           const { fields } = entry;
           const photo = fields.picture('photo');
           const takes = fields.value('takes');
-          const costs = fields.value('costs');
+          const options = card.entries.length > 1 ? card.entries : [];
+          // A service with options says the least of them, «from» where they differ.
+          // The amount itself, «from» or not: `fields.minor` leaves a «from»
+          // price out (the form's running total), and the least of the
+          // options was the dearest one's (kv.nails.kv, 27 November 2026).
+          const amountOf = (one: Entry): number | undefined => {
+            const value = one.fields.value('costs');
+            const amount = typeof value === 'object' && value !== null ? (value as { minor?: unknown }).minor : value;
+            return typeof amount === 'number' ? amount : undefined;
+          };
+          const minors = options.map(amountOf).filter((one): one is number => typeof one === 'number');
+          const saysFrom = options.some((one) => (one.fields.value('costs') as { from?: unknown } | undefined)?.from === true);
+          const costs = options.length > 0 && minors.length > 0 ? { minor: Math.min(...minors), from: new Set(minors).size > 1 || saysFrom } : fields.value('costs');
           const canBook = form !== undefined && typeof takes === 'number';
+          const title = fields.text('title');
+          const named = options.length === 0 && fields.text('variant') ? `${title} · ${fields.text('variant')}` : title;
+          const typed = unpictured.has(card.run);
           return (
-            <li class="menu__card" id={rowId(entry) || undefined}>
-              {photo.src && (
+            <li class:list={['menu__card', { 'menu__card--text': typed }]} id={rowId(entry) || undefined} data-run={card.run} hidden={grouped && card.run !== 0 ? true : undefined}>
+              {photo.src && !typed && (
                 <Shot name={photo.src} alt={photo.alt} lang={photo.lang} path={photo['data-jtk-path']} focus={photo.focus} ratio="4 / 3" class="menu__shot" width={640} sizes="(min-width: 60rem) 22rem, (min-width: 40rem) 45vw, 88vw" />
               )}
               <div class="menu__body">
                 <div class="menu__top">
-                  {fields.text('title') && <RowTitle class="menu__title" {...{ ...fields.at('title'), ...fields.lang('title') }}>{fields.text('title')}</RowTitle>}
-                  {costs !== undefined && <span class="menu__price" {...fields.at('costs')}>{site.money(costs, locale)}</span>}
+                  {title && <RowTitle class="menu__title" data-size={sizeOf(named)} title={named} {...{ ...fields.at('title'), ...fields.lang('title') }}>{named}</RowTitle>}
+                  {costs !== undefined && <span class="menu__price" {...(options.length > 0 ? {} : fields.at('costs'))}>{site.money(costs, locale)}</span>}
+                  {photo.src && typed && (
+                    <Shot name={photo.src} alt={photo.alt} lang={photo.lang} path={photo['data-jtk-path']} focus={photo.focus} ratio="1 / 1" class="menu__thumb" width={96} sizes="2.75rem" />
+                  )}
                 </div>
+                {
+                  options.length > 0 && (
+                    <ul class="menu__options" data-options>
+                      {options.map((one, at) => {
+                        // Each option is its own entry (wiki/126), drawn whole on its
+                        // row: its name, its option, how long and how much, each
+                        // annotated, so the visual editor reaches every one — the
+                        // card's head draws the first's (kv.nails.kv, 28 November
+                        // 2026: 52 services, 27 fields no page carried). The name is
+                        // said to a screen reader, «Design · up to length 2»; what
+                        // the card's head shows for the service, its line and its
+                        // photograph, an option past the first carries unseen.
+                        const own = one.fields.picture('photo');
+                        const minutes = one.fields.value('takes');
+                        return (
+                          <li id={at > 0 ? rowId(one) || undefined : undefined} hidden={at >= 4 ? true : undefined} data-option-more={at >= 4 ? '' : undefined}>
+                            <span class="menu__option">
+                              {at > 0 && (
+                                <span class="menu__unseen" {...{ ...one.fields.at('title'), ...one.fields.lang('title') }}>
+                                  {one.fields.text('title')}
+                                </span>
+                              )}
+                              {at > 0 && <span class="menu__unseen">, </span>}
+                              <span {...one.fields.at('variant')}>{one.fields.text('variant')}</span>
+                            </span>
+                            {typeof minutes === 'number' && <span class="menu__option-takes" {...one.fields.at('takes')}>{length(minutes)}</span>}
+                            <span class="menu__option-price" {...one.fields.at('costs')}>{site.money(one.fields.value('costs'), locale)}</span>
+                            {at > 0 && one.fields.text('about') && (
+                              <span hidden {...{ ...one.fields.at('about'), ...one.fields.lang('about') }}>{one.fields.text('about')}</span>
+                            )}
+                            {at > 0 && own.src && <span hidden data-jtk-path={own['data-jtk-path']} />}
+                          </li>
+                        );
+                      })}
+                      {options.length > 4 && (
+                        <li class="menu__option-more">
+                          <button type="button" class="menu__option-open" aria-expanded="false" data-options-open>
+                            +{options.length - 4}
+                          </button>
+                        </li>
+                      )}
+                    </ul>
+                  )
+                }
                 {fields.text('about') && <p class="menu__about" {...{ ...fields.at('about'), ...fields.lang('about') }}>{fields.text('about')}</p>}
                 <div class="menu__foot">
-                  {typeof takes === 'number' && (
+                  {typeof takes === 'number' && options.length === 0 && (
                     <span class="menu__takes" {...fields.at('takes')}>
                       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M8 4.6V8l2.2 1.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
                       {length(takes)}
                     </span>
                   )}
                   {canBook && (
-                    <a class="menu__book" href="#book" data-choose={entry.baseSlug} data-jtk-fixed lang={formLocale !== lang ? formLocale : undefined}>
+                    <a class="menu__book" href="#book" data-choose={entry.baseSlug} data-choose-options={options.length > 0 ? '' : undefined} data-jtk-fixed lang={formLocale !== lang ? formLocale : undefined}>
                       {book} <span aria-hidden="true">→</span>
                     </a>
                   )}
@@ -161,11 +284,17 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
             resources={form.resources}
             open={form.open}
             locale={formLocale}
+            siteLocale={locale}
             daysAhead={horizon}
             combine={settings.combine === true}
             scale={typeof settings.scale === 'string' ? settings.scale : ''}
             kind={typeof settings.kind === 'string' ? settings.kind : ''}
             currency={site.currency || undefined}
+            launch={{
+              title: { text: block.text('book_title'), attrs: { ...block.at('book_title'), ...block.lang('book_title') } },
+              lead: { text: block.text('book_lead'), attrs: { ...block.at('book_lead'), ...block.lang('book_lead') } },
+              go: { text: block.text('book_label'), attrs: { ...block.at('book_label'), ...block.lang('book_label') } },
+            }}
           />
         </div>
       )
@@ -297,9 +426,225 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     gap: 1rem;
   }
 
+  /* Every card one size: the name's size by its length, three lines at most,
+     the rest cut — the editor shows it whole (the owner, 27 November 2026).
+     The cut is drawn at the padding's edge: the lines a little apart (1.15,
+     not 1.1), so a g's tail and the Ä of the line under it never share a
+     strip, and that strip inside the cut, given back by the margin — «Nagel-
+     verlängerung» and «Gel-Lack» had their g cut (the owner, 28 November 2026). */
   .menu__title {
+    --bleed: 0.05em;
     font-size: var(--step-2);
-    line-height: 1.1;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    padding-block: var(--bleed);
+    margin-block: calc(-1 * var(--bleed));
+    min-block-size: calc(3 * 1.15em + 2 * var(--bleed));
+  }
+
+  .menu__title[data-size='m'] {
+    font-size: var(--step-1);
+  }
+
+  .menu__title[data-size='s'] {
+    font-size: var(--step-0);
+    line-height: 1.2;
+    min-block-size: calc(3 * 1.2em + 2 * var(--bleed));
+  }
+
+  .menu__about {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+
+  /*
+   * A card without a photograph — most of a booking page's, now that a post's
+   * picture is put on a service only where it is certainly that service (the
+   * owner, 27 November 2026): a card of its own, not a photograph's card with
+   * a hole. The palette's tint with a glow in its corner and a sheen along its
+   * top edge; the price large at its head, the name, its line and its options
+   * under it, the foot on the floor — so a row of them reads level, price by
+   * price and «Book» by «Book»; the room a taller card leaves is between the
+   * price and the name.
+   */
+  .menu__card--text {
+    position: relative;
+    grid-template-rows: 1fr;
+    min-block-size: clamp(17rem, 22vw, 20rem);
+    background:
+      radial-gradient(120% 75% at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 64%),
+      linear-gradient(to bottom, color-mix(in srgb, var(--accent) 6%, var(--panel)), var(--panel) 72%);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 13%, transparent),
+      var(--lift-shadow);
+  }
+
+  .menu__card--text::before {
+    content: '';
+    position: absolute;
+    inset: 0 1.25rem auto;
+    block-size: 1px;
+    background: linear-gradient(to right, transparent, color-mix(in srgb, #fff 75%, transparent), transparent);
+    pointer-events: none;
+  }
+
+  .menu__card--text .menu__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: clamp(1.35rem, 2.2vw, 1.75rem);
+  }
+
+  .menu__card--text .menu__top {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: 'price thumb' '. .' 'title title';
+    gap: 0 1rem;
+  }
+
+  .menu__card--text .menu__price {
+    grid-area: price;
+    justify-self: start;
+    font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
+    line-height: 1;
+    letter-spacing: var(--tracking-display, -0.02em);
+    white-space: normal;
+  }
+
+  .menu__card--text .menu__title {
+    grid-area: title;
+    min-block-size: 0;
+    margin-block-start: calc(1.75rem - var(--bleed));
+  }
+
+  .menu__card--text .menu__foot {
+    margin-block-start: auto;
+    border-block-start-color: color-mix(in srgb, var(--accent) 16%, var(--line));
+  }
+
+  /* A photograph of a card in a row without them: small and round beside
+     the price, the business's own, to be tapped in the panel. */
+  .menu__card--text :global(.menu__thumb) {
+    grid-area: thumb;
+    align-self: start;
+    inline-size: 2.75rem;
+    margin: 0;
+  }
+
+  .menu__card--text :global(.menu__thumb .shot__frame),
+  .menu__card--text :global(.menu__thumb img) {
+    border-radius: 999px;
+  }
+
+  /* A service's options on its card, four shown, the rest behind «+N». */
+  .menu__options {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--step--1, 0.875rem);
+    color: var(--ink-quiet);
+  }
+
+  .menu__options li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .menu__options li[hidden] {
+    display: none;
+  }
+
+  .menu__option {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .menu__option-takes {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+  }
+
+  /* Said to a screen reader, not drawn: an option's name, «Design, up to length 2». */
+  .menu__unseen {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .menu__option-open {
+    padding: 0.15rem 0.5rem;
+    margin-inline-start: -0.5rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .menu__option-open:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  .menu__option-price {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The groups, a row of chips above the cards: one group at a time. */
+  .menu__groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-end: clamp(1.25rem, 2.5vw, 2rem);
+  }
+
+  .menu__group {
+    flex: none;
+    min-block-size: 2.75rem;
+    padding: 0.5rem 1.1rem;
+    white-space: nowrap;
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--step--1, 0.9375rem);
+    cursor: pointer;
+    transition: background 200ms var(--ease-out), color 200ms var(--ease-out);
+  }
+
+  .menu__group[aria-selected='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+
+  .menu__card[hidden] {
+    display: none;
   }
 
   .menu__price {
@@ -317,16 +662,21 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     line-height: 1.5;
   }
 
+  /* The length on one line, its clock beside it: where it and «Book» do not
+     fit side by side («2 Std. 30 Min.» on a phone), «Book» takes the next. */
   .menu__foot {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0.6rem 1rem;
     padding-block-start: 0.75rem;
     border-block-start: 1px solid var(--line);
   }
 
   .menu__takes {
+    flex: none;
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
@@ -339,13 +689,14 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    min-block-size: 2.5rem;
+    min-block-size: 2.75rem;
     padding: 0 1rem;
     border-radius: var(--r-pill);
     background: color-mix(in srgb, var(--accent) 9%, transparent);
     color: var(--accent-ink);
     font-size: 0.9rem;
     font-weight: 500;
+    margin-inline-start: auto;
     text-decoration: none;
     white-space: nowrap;
     transition:
@@ -363,56 +714,106 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
     margin: clamp(1.75rem, 4vw, 2.5rem) 0 0;
   }
 
-  /* The form under the list, as wide as a form reads well: its own surface is the form's (BookingForm), lifted. */
+  /* Where the form was: a short band and one «Book», under the cards; the
+     form itself is a sheet over the page (BookingForm's flow). */
   .menu__form {
-    max-inline-size: 46rem;
     margin: clamp(2.5rem, 6vw, 4.5rem) auto 0;
-    border-radius: var(--r-4);
     scroll-margin-block-start: 6rem;
   }
 
-  .menu__form :global(jtk-booking > form) {
+  .menu__form :global(.launch) {
+    max-inline-size: 56rem;
+    border-radius: var(--r-4);
+    border-color: color-mix(in srgb, var(--accent) 14%, var(--line));
+    background:
+      radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
+      var(--panel);
     box-shadow: var(--lift-shadow);
   }
 
-  /* A card chosen from the list is lit for a moment as the form comes up. */
-  .menu__form:global(.is-chosen) {
-    animation: menu-chosen 1.4s var(--ease-out);
-  }
-
-  @keyframes menu-chosen {
-    from {
-      box-shadow:
-        0 0 0 2px var(--accent),
-        var(--lift-shadow);
-    }
-  }
-
   /*
-   * A desktop: the form takes the content's width, the services on the left
-   * and the day and the time beside them on the right — one look, no scroll
-   * between choosing and the time (the owner, 25 November 2026).
+   * A desktop: three cards the content's width.
    */
   @media (min-width: 62rem) {
-    .menu__form {
-      max-inline-size: none;
-    }
     .menu__card {
       flex-basis: calc((min(76rem, 100vw - 2 * var(--gutter)) - 2 * var(--rail-gap)) / 3);
     }
   }
 
-  /* A phone: the same row, a card and the edge of the next one on the screen. */
+  /*
+   * A phone: the same row, a card and the edge of the next one on the screen.
+   * The heading takes the screen's width — the arrows beside it squeezed it to
+   * half, three words a line — and a hand moves the row; the groups are one
+   * row that scrolls under the thumb from the text's edge, however many.
+   */
   @media (max-width: 40rem) {
+    .rail-head {
+      display: block;
+    }
+    .rail-head :global(.s__head) {
+      inline-size: auto;
+    }
+    .rail-head :global(.s__lead) {
+      inline-size: auto;
+      min-inline-size: 0;
+    }
+    .rail-head :global(.rail-arrows) {
+      display: none;
+    }
+    .menu__groups {
+      flex-wrap: nowrap;
+      margin-inline: calc(50% - 50vw);
+      padding: 0.25rem var(--gutter);
+      scroll-padding-inline: var(--gutter);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    .menu__groups::-webkit-scrollbar {
+      display: none;
+    }
+    /*
+     * A swipe a card (the owner, 27 November 2026): the row settles on the
+     * next or the previous card, its edge at the text's, never between two.
+     * The last cards' places must be reachable: with them past the row's end,
+     * their snap points all fell on its end and a swipe back snapped to it
+     * again — the row stuck at its last card on an iPhone. The room after the
+     * last card is what lets it stand at the text's edge too.
+     */
+    .menu__cards {
+      --card: 78vw;
+      scroll-snap-type: x mandatory;
+      padding-inline-end: max(var(--edge), calc(100vw - var(--edge) - var(--card)));
+    }
     .menu__card {
-      flex-basis: 78vw;
+      flex-basis: var(--card);
+      scroll-snap-stop: always;
     }
     .menu__body {
       gap: 0.45rem;
       padding: 1rem 1.1rem;
     }
+    /* On a phone the name rises under the price and the room a taller card
+       leaves goes above the foot: the tint was two fifths of the card. */
+    .menu__card--text {
+      min-block-size: 0;
+    }
+    .menu__card--text .menu__body {
+      padding: 1.25rem 1.25rem 1rem;
+    }
+    .menu__card--text .menu__top {
+      flex: none;
+      grid-template-rows: auto auto;
+      grid-template-areas: 'price thumb' 'title title';
+    }
+    .menu__card--text .menu__title {
+      margin-block-start: calc(1rem - var(--bleed));
+    }
     .menu__title {
       font-size: var(--step-1);
+    }
+    .menu__title[data-size='s'] {
+      font-size: var(--step-0);
     }
     .menu__about {
       font-size: 0.92rem;
@@ -421,8 +822,7 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
 
   @media (prefers-reduced-motion: reduce) {
     .menu__card,
-    .menu__card :global(.menu__shot img),
-    .menu__form:global(.is-chosen) {
+    .menu__card :global(.menu__shot img) {
       transition: none;
       animation: none;
     }
@@ -432,34 +832,59 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
 <script>
   /*
    * «Book» on a card: its service chosen in the form — by the form's own hook,
-   * the `service` input, never a class — and the form brought up. Without a
-   * script it is a link to #book, and the visitor chooses there.
+   * the `service` input, never a class — and the form brought up, on the time
+   * (`servicechoose`, BookingForm's steps). A card of a service with options
+   * chooses none of them: the form opens on its options. Without a script it
+   * is a link to #book, and the visitor chooses there.
    */
   import { rails } from '../site/rail';
   rails();
+
+  // The groups: a chip shows its cards, the others hidden, the row back at its start.
+  document.addEventListener('click', (event) => {
+    const chip = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-groups] [data-group]');
+    if (!chip) return;
+    const section = chip.closest('.menu');
+    if (!section) return;
+    for (const one of section.querySelectorAll<HTMLButtonElement>('[data-group]')) one.setAttribute('aria-selected', one === chip ? 'true' : 'false');
+    for (const card of section.querySelectorAll<HTMLElement>('.menu__card[data-run]')) card.hidden = card.dataset.run !== chip.dataset.group;
+    section.querySelector<HTMLElement>('[data-rail-track]')?.scrollTo({ left: 0 });
+  });
+
+  // «+N» on a card: the rest of its options, and the button gone.
+  document.addEventListener('click', (event) => {
+    const more = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-options-open]');
+    if (!more) return;
+    const list = more.closest('[data-options]');
+    if (!list) return;
+    for (const row of list.querySelectorAll<HTMLElement>('[data-option-more]')) row.hidden = false;
+    more.setAttribute('aria-expanded', 'true');
+    more.closest('li')?.remove();
+  });
 
   // Delegated: one listener for every card's «Book».
   document.addEventListener('click', (event) => {
     const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[data-choose]');
     if (!link) return;
-    {
-      const slug = link.dataset.choose ?? '';
-      const book = document.getElementById('book');
-      const form = book?.querySelector('form');
-      if (!form || !slug) return;
-      const select = form.querySelector<HTMLSelectElement>('select[name="service"]');
-      const box = form.querySelector<HTMLInputElement>(`input[name="service"][value="${CSS.escape(slug)}"]`);
-      if (select && [...select.options].some((one) => one.value === slug)) {
-        select.value = slug;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      } else if (box && box.type === 'checkbox' && !box.checked) {
-        box.click();
-      } else if (box && box.type === 'radio') {
-        box.click();
-      }
-      book?.classList.remove('is-chosen');
-      void book?.offsetWidth;
-      book?.classList.add('is-chosen');
+    const slug = link.dataset.choose ?? '';
+    const form = document.getElementById('book')?.querySelector('form');
+    if (!form || !slug) return;
+    event.preventDefault();
+    const select = form.querySelector<HTMLSelectElement>('select[name="service"]');
+    const box = form.querySelector<HTMLInputElement>(`input[name="service"][value="${CSS.escape(slug)}"]`);
+    // A service with options has its option still to choose: the flow opens
+    // on them, and nothing is chosen for the visitor.
+    const options = link.hasAttribute('data-choose-options');
+    if (options) {
+      // Nothing to choose here.
+    } else if (select && [...select.options].some((one) => one.value === slug)) {
+      select.value = slug;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    } else if (box && box.type === 'checkbox' && !box.checked) {
+      box.click();
     }
+    // Said to the form's flow, which opens on the time — or, for a service
+    // with options, on its options.
+    form.dispatchEvent(new CustomEvent('servicechoose', { bubbles: true, detail: { service: slug, options } }));
   });
 </script>

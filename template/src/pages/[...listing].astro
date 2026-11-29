@@ -54,6 +54,7 @@
  */
 import Layout from '../layouts/Layout.astro';
 import BookingForm from '../components/BookingForm.astro';
+import { LOCALES } from '@jtakeit/kit/booking/words';
 import EntryListing from '../components/EntryListing.astro';
 import { FRAME, SECTIONS } from '../lib/sections';
 import { Image } from 'astro:assets';
@@ -74,12 +75,18 @@ export async function getStaticPaths() {
   // Astro runs this function apart from the rest of the file.
   const listedAt = (collection: Collection, locale: string) =>
     collection.pages ? site.listingOf(collection.name, locale) : site.shownOn(collection.name, locale);
+  // One page, one listing: the first collection shown on it draws it — the
+  // services at /services, their groups (`categories`, shown on the same
+  // page) as its headings, not a listing of their own that took the page
+  // and its booking form (jtakeit-core wiki/126).
+  const taken = new Set<string>();
   return site.collections.filter((one) => !one.pages || listsPaged(one)).flatMap((collection) =>
     EVERY_LOCALE.flatMap((locale) => {
       const listing = listedAt(collection, locale);
       // A collection shown on a language's home page (`shown_on: ['/#team-{slug}']`)
       // is drawn there, by the home page's own route.
-      if (listing === undefined || listing === site.inLocale(locale, '/')) return [];
+      if (listing === undefined || listing === site.inLocale(locale, '/') || taken.has(listing)) return [];
+      taken.add(listing);
       return [{ params: { listing: listing.slice(1) }, props: { collection, locale } }];
     }),
   );
@@ -120,6 +127,12 @@ const length = (minutes: number): string => lengthOf(minutes, locale);
 /** A picture's file: a key in the studio's bucket the build downloaded, or a photograph this repository ships. */
 const fileOf = (src: string): ImageMetadata | undefined => (isUpload(src) ? uploaded(src) : photo(src));
 
+/** A price the door's `minor` leaves out — `{ minor, from: true }` — as the form's rows say it. */
+const shownCosts = (value: unknown): { amount?: number; from?: boolean } => {
+  if (typeof value !== 'object' || value === null) return {};
+  const { minor, from } = value as { minor?: unknown; from?: unknown };
+  return typeof minor === 'number' ? { amount: minor, from: from === true } : {};
+};
 const bookings = site.rolesOf('bookings');
 const sells = bookings?.services === collection.name;
 const form = sells
@@ -141,7 +154,12 @@ const form = sells
             // In whole minor units, whichever contract stored it (the door's
             // `minor`): contract 3's price is `{ minor }`, not a number.
             costs: entry.fields.minor('costs'),
+            // The price as the list says it where `costs` cannot: a «from» price is
+            // no amount to add up, so `minor` leaves it out — the form's rows show it.
+            ...shownCosts(entry.fields.value('costs')),
             group: run.heading?.text,
+            // Which option of one service it is: the form lists the options under its name (wiki/126).
+            variant: entry.fields.text('variant') || undefined,
           })),
       ),
       resources: bookings?.resources
@@ -252,7 +270,8 @@ const sectioned = Sections !== undefined && ownPage !== undefined && ownPage.blo
             services={form.services}
             resources={form.resources}
             open={form.open}
-            locale={(['uk', 'de', 'en'].includes(lang) ? lang : 'en') as 'uk' | 'de' | 'en'}
+            locale={LOCALES.includes(lang) ? lang : 'en'}
+            siteLocale={locale}
             daysAhead={horizon}
             combine={settings.combine === true}
             scale={typeof settings.scale === 'string' ? settings.scale : ''}
