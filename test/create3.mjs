@@ -220,6 +220,14 @@ function withGroups(site, said, { listing = false } = {}) {
     if (!heading.includes(`data-jtk-path="entry:${id}:title"`)) fail(`${said}: ${at} draws no heading for the group «${titleIn(locale)}» at #group-haare, annotated entry:${id}:title`);
     const [headed, row, other] = [html.indexOf(heading), html.indexOf(`id="services-${first.slug}"`), html.indexOf(`id="services-${loose.slug}"`)];
     if (!(headed < row && row < other)) fail(`${said}: ${at} does not draw the grouped service under its heading and the services of no group after it`);
+    // A look that draws the groups as chips (gloss) names the services of no group's chip in the page's
+    // language, never «…» (@newlookkyiv's teaser on staging, 8 December 2026).
+    const chips = /<div class="menu__groups[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1];
+    if (chips !== undefined) {
+      const other = { de: 'Weitere', en: 'Other' }[locale.slice(0, 2)] ?? 'Other';
+      const last = [...chips.matchAll(/<button[^>]*>\s*([^<]*?)\s*<\/button>/g)].map((one) => one[1]).at(-1);
+      if (last !== other) fail(`${said}: ${at}'s last chip, the services of no group, says «${last}», not «${other}»`);
+    }
     // The empty category: at its anchor, annotated as that entry's title, hidden and with nothing in it — no heading over no rows.
     const anchor = /<([a-z][a-z0-9]*)[^>]*\sid="group-naegel"[^>]*>([\s\S]*?)<\/\1>/.exec(html);
     if (anchor === null || !anchor[0].includes(`data-jtk-path="entry:${emptyId}:title"`)) fail(`${said}: ${at} has no anchor #group-naegel annotated entry:${emptyId}:title for the category no service names («${emptyIn(locale)}»)`);

@@ -81,13 +81,20 @@ const bookable = all.filter((entry) => typeof entry.fields.value('takes') === 'n
 // with options one card, its options on it (jtakeit-core wiki/126).
 const runs = site.groupsOf('services', shown, locale) ?? [{ entries: shown }];
 // A tab a run where there is a choice — two groups, or a group and the
-// services of none (its tab «…») — and a group alone named over the rail.
+// services of none (its tab «Other», below) — and a group alone named over the rail.
 // Either way each category's title is drawn, annotated as that entry's and
 // at its anchor (`#group-<slug>`): a category has no page of its own, and a
 // list that named one and drew its title nowhere was refused by the
 // platform's build (JTK_E_UNANNOTATED_FIELD, «Atelier Lumen» on staging, 8
 // December 2026) — one group and the rest loose drew no tabs at all.
 const grouped = runs.length > 1 && runs.some((run) => run.heading !== undefined);
+// The services of no group are the last chip, named in the page's language —
+// «…» read as nothing a visitor looks for, and a long list's haircuts stood
+// behind it after fifteen named chips (@newlookkyiv's teaser on staging, 8
+// December 2026: 135 services, thirteen under no heading).
+// The design's word, not the owner's: `data-jtk-fixed` on its chip.
+const OTHER: Record<string, string> = { en: 'Other', de: 'Weitere', fr: 'Autres', it: 'Altro', es: 'Otros', pt: 'Outros', pl: 'Inne', uk: 'Інше', ru: 'Другое' };
+const other = OTHER[langOf(locale).slice(0, 2)] ?? OTHER.en;
 const alone = runs.length === 1 ? runs[0].heading : undefined;
 type Heading = NonNullable<(typeof runs)[number]['heading']>;
 /** A heading's annotation, its language, its anchor and whether it is the repository's words. */
@@ -187,8 +194,8 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
       grouped && (
         <div class="menu__groups" role="tablist" data-groups data-reveal="float">
           {runs.map((run, at) => (
-            <button type="button" role="tab" class="menu__group" aria-selected={at === 0 ? 'true' : 'false'} data-group={at} {...headingAt(run.heading)}>
-              {run.heading?.text ?? '…'}
+            <button type="button" role="tab" class="menu__group" aria-selected={at === 0 ? 'true' : 'false'} data-group={at} data-jtk-fixed={run.heading === undefined ? true : undefined} {...headingAt(run.heading)}>
+              {run.heading?.text ?? other}
             </button>
           ))}
         </div>
