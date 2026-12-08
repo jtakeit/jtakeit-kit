@@ -154,14 +154,17 @@ function tidy(site, said) {
  * the same, so annotated at its anchor too, hidden, with nothing drawn (the
  * platform's lint asks for every shown category on the page its `shown_on`
  * names, an empty one as well).
+ * `listing`: the page the services are shown on has no sections, so the
+ * template's own listing (`[...listing].astro`) draws them — the same
+ * headings, anchors and hidden anchor asked of it.
  * The salon kit's example on 0.24.0 drew no heading, and the first category a
  * service named failed the platform's build (JTK_E_UNANNOTATED_FIELD,
  * «Atelier Lumen» on staging, 8 December 2026). A copy, its node_modules
  * borrowed: built, judged, linted with no advice the site had not earned
  * without the group, and tidy.
  */
-function withGroups(site, said) {
-  const copy = `${site}-groups`;
+function withGroups(site, said, { listing = false } = {}) {
+  const copy = `${site}-groups${listing ? '-listing' : ''}`;
   rmSync(copy, { recursive: true, force: true });
   cpSync(site, copy, { recursive: true, filter: (from) => !/[\\/](node_modules|dist|\.git)$/.test(from) });
   symlinkSync(join(site, 'node_modules'), join(copy, 'node_modules'));
@@ -188,6 +191,15 @@ function withGroups(site, said) {
   if (services.length < 2) fail(`${said}: the price list has not two services to group one of`);
   const [first, loose] = services;
   put(`jtk/entries/services/${first.slug}.json`, { ...first, fields: { ...first.fields, category: id } });
+  if (listing) {
+    // No sections on the page the services are shown on, in any language: the template's listing draws it.
+    const shownAt = (schema.collections.find((one) => one.name === 'services')?.shown_on?.[0] ?? '').split('#')[0];
+    for (const file of readdirSync(join(copy, 'jtk/pages')).filter((one) => one.endsWith('.json'))) {
+      const page = json(copy, `jtk/pages/${file}`);
+      const path = page.path ?? json(copy, `jtk/pages/${file.replace(/\.[^.]+\.json$/, '.json')}`).path;
+      if (path === shownAt) put(`jtk/pages/${file}`, { ...page, blocks: [] });
+    }
+  }
 
   const built = spawnSync('npm', ['run', 'build'], { cwd: copy, encoding: 'utf8', env: { ...process.env, SITE_URL: 'https://probe.example/' } });
   if (built.status !== 0) fail(`${said}: does not build:\n${built.stdout}\n${built.stderr}`);
@@ -204,6 +216,7 @@ function withGroups(site, said) {
     const at = join('dist', locale === original ? '' : locale.toLowerCase(), shownOn, 'index.html');
     const html = text(copy, at);
     const heading = new RegExp(`<([a-z][a-z0-9]*)[^>]*\\sid="group-haare"[^>]*>\\s*${titleIn(locale)}\\s*</\\1>`).exec(html)?.[0] ?? '';
+    if (listing && !heading.startsWith('<h2 class="listing-group"')) fail(`${said}: ${at} is not drawn by the template's listing: ${heading}`);
     if (!heading.includes(`data-jtk-path="entry:${id}:title"`)) fail(`${said}: ${at} draws no heading for the group «${titleIn(locale)}» at #group-haare, annotated entry:${id}:title`);
     const [headed, row, other] = [html.indexOf(heading), html.indexOf(`id="services-${first.slug}"`), html.indexOf(`id="services-${loose.slug}"`)];
     if (!(headed < row && row < other)) fail(`${said}: ${at} does not draw the grouped service under its heading and the services of no group after it`);
@@ -500,6 +513,7 @@ try {
     judged(example, packed, 'the example');
     judged(join(dir, 'example-without'), packed, 'the example without the team and the testimonials');
     withGroups(example, '9 · the example, its price list under a group');
+    withGroups(example, '9 · the example with no sections on /services, the template\'s listing under a group', { listing: true });
     {
       // The booking page's price list (the gloss look) under a group too: its groups are shown on the page itself.
       const page = create('example-page', '--kind', 'booking-page', '--kit', kitFile, '--photos', 'default', '--locale', 'de-CH', '--locales', 'en', '--name', 'Atelier Probe');
