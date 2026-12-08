@@ -55,3 +55,23 @@ test('no zone, or one the browser does not know: nothing is claimed', () => {
   assert.equal(openAt(WEEK, '', new Date('2026-11-17T10:00:00Z')), undefined);
   assert.equal(openAt(WEEK, 'Mars/Olympus_Mons', new Date('2026-11-17T10:00:00Z')), undefined);
 });
+
+// The frame's words in every language the platform makes a page in: a Ukrainian salon's booking page said
+// «Opening hours», «Monday – Friday» and «Sunday Closed» in English («atmosfera_beauty_studio2020» on staging,
+// 8 December 2026).
+test('the hours, their label and «closed» are said in each of the platform\'s nine languages', async () => {
+  const { frameLang, frameWords } = await import('../example/files/src/components/site/words.ts');
+  for (const lang of ['en', 'de', 'fr', 'it', 'es', 'pt', 'ru', 'pl', 'uk']) {
+    assert.equal(frameLang(lang), undefined, `${lang}: the frame's words stand in English`);
+    const words = frameWords(lang);
+    if (lang !== 'en') {
+      assert.notEqual(words.hours, frameWords('en').hours, lang);
+      assert.notEqual(words.days.monday, frameWords('en').days.monday, lang);
+    }
+  }
+  assert.equal(frameWords('uk').hours, 'Години роботи');
+  assert.equal(frameWords('uk').days.sunday, 'Неділя');
+  assert.equal(frameWords('uk').closed, 'Зачинено');
+  assert.equal(frameWords('pt-BR').hours, 'Horário', 'a region reads its language');
+  assert.equal(frameLang('nl'), 'en', 'a language the frame has not got is English, said so');
+});
