@@ -640,6 +640,22 @@ const postsHandle = /^[A-Za-z0-9._]{1,30}$/.test(theirs) ? theirs : handle;
     }
   }
 
+  /*
+   * With the posts' three the hero is still the whole first screen on a
+   * tablet and a phone, as it is without them (`hx--bare`) and on a wide
+   * screen: the three and the words together in the middle of it, the page
+   * starting under its foot. The rule for a narrow hero let it shrink to
+   * its content, and once the photographs came the first screen ended above
+   * the screen's foot with the price list showing under it (the owner,
+   * «atmosfera_beauty_studio2020» on staging, 8 December 2026).
+   */
+  @media (max-width: 860px) {
+    .hx--trio {
+      align-items: center;
+      min-block-size: var(--screen, 100svh);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :global(html.js) .hx__words > *,
     :global(html.js) .hx__stage,

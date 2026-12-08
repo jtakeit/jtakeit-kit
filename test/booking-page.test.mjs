@@ -204,3 +204,43 @@ test('the phone\'s first screen: the photograph first, centred and compact, the 
   assert.match(phone, /\.hx__lead \{[^}]*-webkit-line-clamp: 3;/);
   assert.match(hero, /!shot\.focus && 'hx__stage--top'/);
 });
+
+// With the posts' three the hero was shorter than the screen on a narrow window — a phone, the panel's
+// page beside its editor — while without them it was the whole first screen (the owner, staging, 8 December
+// 2026): the narrow rule `min-block-size: 0` held for the three as for one photograph.
+test('the posts\' three keep the hero the whole first screen on a tablet and a phone', () => {
+  const hero = readFileSync(join(ROOT, 'example/looks/gloss/src/components/sections/Hero.astro'), 'utf8');
+  const narrow = [...hero.matchAll(/@media \(max-width: 860px\) \{([\s\S]*?)\n  \}\n/g)].map((one) => one[1]);
+  const shrink = hero.search(/@media \(max-width: 860px\) \{\s*\.hx \{[^}]*min-block-size: 0;/);
+  assert.ok(shrink !== -1, 'the narrow hero\'s own rule');
+  const trio = narrow.find((one) => /\.hx--trio \{[^}]*min-block-size: var\(--screen, 100svh\);/.test(one));
+  assert.ok(trio, 'a narrow rule gives the three the whole screen');
+  assert.ok(hero.indexOf(trio) > shrink, 'and comes after the rule that lets the hero shrink, so it wins');
+  assert.match(hero, /trio\.length > 0 && 'hx--trio'/);
+});
+
+// The header's «Contact» (/#contact) led nowhere on a booking page: its contact band has no form and the
+// posts come after it, so «else the last band» made the gallery #contact, which takes no such id
+// («atmosfera_beauty_studio2020» on staging, 8 December 2026).
+test('#contact is the band that says where to find the business, on a booking page as on a full site', async () => {
+  const { contactBand } = await import('../template/src/lib/contact.mjs');
+  const block = (type, values = {}) => ({ type, value: (key) => values[key] });
+  // The booking page's order: hero, the price list, where to find us (no form), the posts.
+  const page = [block('hero'), block('services_list'), block('cta_banner', { form: false }), block('gallery')];
+  assert.equal(contactBand(page, -1), 2);
+  assert.equal(contactBand(page, 0), 2, 'the first screen skipped or not');
+  // A full site: the band with the form, wherever another banner is.
+  const site = [block('hero'), block('cta_banner'), block('features'), block('cta_banner', { form: true }), block('faq')];
+  assert.equal(contactBand(site, 0), 3);
+  // Neither: the last, as before.
+  assert.equal(contactBand([block('hero'), block('prose'), block('faq')], 0), 2);
+
+  const run = create('probe-contact', '--kind', 'booking-page', '--name', 'Probe', '--locale', 'uk');
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(text('probe-contact', 'src/components/Blocks.astro'), /const contactAt = contactBand\(PAGE\.blocks, rendered\);/);
+  assert.match(text('probe-contact', 'src/lib/contact.mjs'), /export function contactBand/);
+  const home = json('probe-contact', 'jtk/pages/index.json');
+  const at = home.blocks.findIndex((one) => one.type === 'cta_banner');
+  assert.equal(contactBand(home.blocks.map((one) => block(one.type, one)), 0), at, 'the laid page\'s #contact is its «where to find us»');
+  assert.match(text('probe-contact', 'src/components/sections/Contact.astro'), /id=\{contact \? 'contact' : undefined\}/);
+});
