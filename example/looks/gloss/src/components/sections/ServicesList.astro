@@ -80,7 +80,26 @@ const bookable = all.filter((entry) => typeof entry.fields.value('takes') === 'n
 // The list under its groups where it has them, a group at a time; a service
 // with options one card, its options on it (jtakeit-core wiki/126).
 const runs = site.groupsOf('services', shown, locale) ?? [{ entries: shown }];
-const grouped = runs.filter((run) => run.heading !== undefined).length > 1;
+// A tab a run where there is a choice — two groups, or a group and the
+// services of none (its tab «…») — and a group alone named over the rail.
+// Either way each category's title is drawn, annotated as that entry's and
+// at its anchor (`#group-<slug>`): a category has no page of its own, and a
+// list that named one and drew its title nowhere was refused by the
+// platform's build (JTK_E_UNANNOTATED_FIELD, «Atelier Lumen» on staging, 8
+// December 2026) — one group and the rest loose drew no tabs at all.
+const grouped = runs.length > 1 && runs.some((run) => run.heading !== undefined);
+const alone = runs.length === 1 ? runs[0].heading : undefined;
+type Heading = NonNullable<(typeof runs)[number]['heading']>;
+/** A heading's annotation, its language, its anchor and whether it is the repository's words. */
+const headingAt = (heading: Heading | undefined) =>
+  heading === undefined
+    ? {}
+    : {
+        ...heading.at,
+        ...(heading.entry?.fields.lang('title') ?? {}),
+        id: heading.entry ? rowId(heading.entry) || undefined : undefined,
+        'data-jtk-fixed': heading.fixed ? true : undefined,
+      };
 type Entry = (typeof shown)[number];
 const cardsOf = (list: Entry[]) => {
   const out: { title: string; options: boolean; entries: Entry[] }[] = [];
@@ -156,13 +175,14 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
       grouped && (
         <div class="menu__groups" role="tablist" data-groups data-reveal="float">
           {runs.map((run, at) => (
-            <button type="button" role="tab" class="menu__group" aria-selected={at === 0 ? 'true' : 'false'} data-group={at} {...(run.heading?.at ?? {})}>
+            <button type="button" role="tab" class="menu__group" aria-selected={at === 0 ? 'true' : 'false'} data-group={at} {...headingAt(run.heading)}>
               {run.heading?.text ?? '…'}
             </button>
           ))}
         </div>
       )
     }
+    {alone && <p class="menu__alone label" data-reveal="float" {...headingAt(alone)}>{alone.text}</p>}
 
     <div class="menu__rail" id="services-rail" data-rail data-reveal="float">
     <ul class="menu__cards" data-rail-track>
@@ -612,6 +632,11 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
   .menu__option-price {
     flex: none;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* A group alone: its name over the cards, nothing to choose. */
+  .menu__alone {
+    margin: 0 0 var(--space-4);
   }
 
   /* The groups, a row of chips above the cards: one group at a time. */

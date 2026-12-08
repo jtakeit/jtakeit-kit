@@ -49,7 +49,7 @@
 //
 // The kit is this checkout's, packed, as the smoke test installs it.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { adviceOf, varyContent } from './variants.mjs';
@@ -141,6 +141,64 @@ function tidy(site, said) {
       last = n;
     }
   }
+}
+
+/**
+ * The price list under its groups (wiki/126): a category the owner adds in
+ * the panel — titled in every language the site has — named by the first
+ * service, the rest in none. A category has no page of its own, so its title
+ * is annotated where the price list draws it — /services, or a booking page
+ * itself — at its anchor (`#group-<slug>`), in every language, with the
+ * services of no group after it.
+ * The salon kit's example on 0.24.0 drew no heading, and the first category a
+ * service named failed the platform's build (JTK_E_UNANNOTATED_FIELD,
+ * «Atelier Lumen» on staging, 8 December 2026). A copy, its node_modules
+ * borrowed: built, judged, linted with no advice the site had not earned
+ * without the group, and tidy.
+ */
+function withGroups(site, said) {
+  const copy = `${site}-groups`;
+  rmSync(copy, { recursive: true, force: true });
+  cpSync(site, copy, { recursive: true, filter: (from) => !/[\\/](node_modules|dist|\.git)$/.test(from) });
+  symlinkSync(join(site, 'node_modules'), join(copy, 'node_modules'));
+  const put = (file, value) => writeFileSync(join(copy, file), `${JSON.stringify(value, null, 2)}\n`);
+  const schema = json(copy, 'jtk/schema.json');
+  const original = schema.locale;
+  const others = schema.locales ?? [];
+  const titles = { de: 'Haare', en: 'Hair' };
+  const titleIn = (locale) => titles[locale.slice(0, 2)] ?? titles.en;
+  const id = '01a25700-0000-7000-8000-00000000ca7e';
+  mkdirSync(join(copy, 'jtk/entries/categories'), { recursive: true });
+  put('jtk/entries/categories/haare.json', { id, collection: 'categories', slug: 'haare', rank: 'a0', visible: true, fields: { title: titleIn(original) } });
+  for (const locale of others) put(`jtk/entries/categories/haare.${locale}.json`, { of: id, locale, fields: { title: titleIn(locale) } });
+  const services = readdirSync(join(copy, 'jtk/entries/services'))
+    .filter((file) => /^[^.]+\.json$/.test(file))
+    .map((file) => json(copy, `jtk/entries/services/${file}`))
+    .sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0));
+  if (services.length < 2) fail(`${said}: the price list has not two services to group one of`);
+  const [first, loose] = services;
+  put(`jtk/entries/services/${first.slug}.json`, { ...first, fields: { ...first.fields, category: id } });
+
+  const built = spawnSync('npm', ['run', 'build'], { cwd: copy, encoding: 'utf8', env: { ...process.env, SITE_URL: 'https://probe.example/' } });
+  if (built.status !== 0) fail(`${said}: does not build:\n${built.stdout}\n${built.stderr}`);
+  const judgedBy = spawnSync('node', [bin, 'schema', '--root', copy, '--dist', 'dist'], { encoding: 'utf8' });
+  if (judgedBy.status !== 0 || !judgedBy.stdout.includes('the schema and the page agree')) fail(`${said}: jtk schema says\n${judgedBy.stdout}\n${judgedBy.stderr}`);
+  // Linted clean, with no advice the site without a group has not earned already (built by `judged`).
+  const linted = (where) => spawnSync('node', [join(where, 'node_modules/@jtakeit/kit/bin/jtkit.mjs'), 'lint', '--dist', 'dist', '--root', '.'], { cwd: where, encoding: 'utf8' });
+  const adviceIn = (run) => run.stdout.split('\n').filter((line) => /advice|warning/.test(line)).sort().join('\n');
+  const lint = linted(copy);
+  if (lint.status !== 0 || adviceIn(lint) !== adviceIn(linted(site))) fail(`${said}: jtkit lint says\n${lint.stdout}\n${lint.stderr}`);
+  // Where the groups are shown: /services on a site, the page itself on a booking page (`/#group-{slug}`).
+  const shownOn = (schema.collections.find((one) => one.name === 'categories')?.shown_on?.[0] ?? '').split('#')[0].replace(/^\//, '');
+  for (const locale of [original, ...others]) {
+    const at = join('dist', locale === original ? '' : locale.toLowerCase(), shownOn, 'index.html');
+    const html = text(copy, at);
+    const heading = new RegExp(`<([a-z][a-z0-9]*)[^>]*\\sid="group-haare"[^>]*>\\s*${titleIn(locale)}\\s*</\\1>`).exec(html)?.[0] ?? '';
+    if (!heading.includes(`data-jtk-path="entry:${id}:title"`)) fail(`${said}: ${at} draws no heading for the group «${titleIn(locale)}» at #group-haare, annotated entry:${id}:title`);
+    const [headed, row, other] = [html.indexOf(heading), html.indexOf(`id="services-${first.slug}"`), html.indexOf(`id="services-${loose.slug}"`)];
+    if (!(headed < row && row < other)) fail(`${said}: ${at} does not draw the grouped service under its heading and the services of no group after it`);
+  }
+  tidy(copy, said);
 }
 
 /** Built, then held to `jtk schema` and `jtkit lint` on its dist/. */
@@ -427,6 +485,14 @@ try {
     // path, where every address it writes must stay inside the site.
     judged(example, packed, 'the example');
     judged(join(dir, 'example-without'), packed, 'the example without the team and the testimonials');
+    withGroups(example, '9 · the example, its price list under a group');
+    {
+      // The booking page's price list (the gloss look) under a group too: its groups are shown on the page itself.
+      const page = create('example-page', '--kind', 'booking-page', '--kit', kitFile, '--photos', 'default', '--locale', 'de-CH', '--locales', 'en', '--name', 'Atelier Probe');
+      if (page.status !== 0) fail(`9 · the booking page was not laid out:\n${page.stderr}`);
+      judged(join(dir, 'example-page'), packed, '9 · the booking page');
+      withGroups(join(dir, 'example-page'), '9 · the booking page, its price list under a group');
+    }
     {
       // «Open now» on the business's clock: the zone of its country (CH) in the markup, the script's to read; none
       // known (US), and the hours are shown with nothing claiming open or closed. The hero with no photograph is
@@ -556,6 +622,7 @@ try {
       if (Object.keys(json(bare, 'jtk/design.json').axes ?? {}).length !== 14) fail('12 · the bare look\'s jtk/design.json has not the design\'s axes');
     }
     tidy(bare, '12 · the bare look');
+    withGroups(bare, '12 · the bare look, its price list under a group');
     {
       const de = text(bare, 'dist/index.html');
       if (!de.includes('Gute Arbeit, mit Sorgfalt gemacht.') || !text(bare, 'dist/en/index.html').includes('Good work, done with care.')) fail('12 · the bare look\'s home pages are not in their languages');

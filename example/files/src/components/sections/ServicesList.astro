@@ -14,6 +14,16 @@
  * one the owner fills for nothing, so a `more_label` that is filled is always
  * drawn.
  *
+ * Grouped where the collection is (`group: 'category'`, wiki/126): the rows
+ * under their group's heading, in the groups' own order, the services of no
+ * group last under none. A heading is the category's title, annotated as that
+ * entry's (`entry:<id>:title`), in the page's language, at the category's
+ * anchor (`#group-<slug>`, the `categories` collection's `shown_on`) — a
+ * category has no page of its own, so the heading is where a tap opens it,
+ * and a price list that named a category and drew no heading was refused by
+ * the platform's build (JTK_E_UNANNOTATED_FIELD, «Atelier Lumen» on staging,
+ * 8 December 2026). `limit` counts rows in that order.
+ *
  * The collection's fields are the salon kit's names, `takes` and `costs`, so
  * `jtk add booking` keeps these entries as the diary's price list.
  */
@@ -38,15 +48,27 @@ interface Props {
 const { block, locale, first = false, surface = 'filled' } = Astro.props;
 const limit = Number(block.value('limit') ?? 0);
 const all = site.entries('services', { locale });
-const shown = limit > 0 ? all.slice(0, limit) : all;
+// Under their groups where the collection is grouped (the door's
+// `groupsOf`), one run with no heading where it is not; `limit` cut in that
+// order, so the home page shows the list's first rows as /services has them.
+let left = limit > 0 ? limit : Number.POSITIVE_INFINITY;
+const runs = (site.groupsOf('services', all, locale) ?? [{ entries: all }]).flatMap((run) => {
+  const entries = run.entries.slice(0, Math.max(0, left));
+  left -= entries.length;
+  return entries.length > 0 ? [{ ...run, entries }] : [];
+});
+const grouped = runs.some((run) => run.heading !== undefined);
 
 /** A length as the booking form says it (src/lib/length.ts). */
 const length = (minutes: number): string => lengthOf(minutes, locale);
 const listedAt = site.shownOn('services', locale) ?? withLocale(locale, '/services');
 const headed = block.text('eyebrow') || block.text('title') || block.text('lead');
-// A row's name is a heading under the block's; under the page's own (the price
-// list's page, whose services have no heading of their own) the next level down.
-const RowTitle = block.text('title') ? 'h3' : 'h2';
+// A group's heading is a heading under the block's; under the page's own (the
+// price list's page, whose services have no heading of their own) the next
+// level down. A row's name is the level under its group's, or under the
+// block's where the list has no groups.
+const GroupTitle = block.text('title') ? 'h3' : 'h2';
+const RowTitle = grouped ? (GroupTitle === 'h3' ? 'h4' : 'h3') : GroupTitle;
 ---
 
 <section class="s ledger" id={first ? 'services' : undefined}>
@@ -61,31 +83,49 @@ const RowTitle = block.text('title') ? 'h3' : 'h2';
       )
     }
 
-    <ul class="ledger__rows" data-measure={measureOf(surface)}>
-      {
-        shown.map((entry) => {
-          const { fields } = entry;
-          const photo = fields.picture('photo');
-          const takes = fields.value('takes');
-          const costs = fields.value('costs');
-          return (
-            <li class="ledger__row" id={rowId(entry) || undefined}>
-              {photo.src && (
-                <Shot name={photo.src} alt={photo.alt} lang={photo.lang} path={photo['data-jtk-path']} focus={photo.focus} ratio="4 / 3" class="ledger__shot" width={480} sizes="(min-width: 60rem) 11rem, 30vw" />
-              )}
-              <div class="ledger__words">
-                {fields.text('title') && <RowTitle class="ledger__title" {...{ ...fields.at('title'), ...fields.lang('title') }}>{fields.text('title')}</RowTitle>}
-                {fields.text('about') && <p class="ledger__about" {...{ ...fields.at('about'), ...fields.lang('about') }}>{fields.text('about')}</p>}
-              </div>
-              <div class="ledger__terms">
-                {costs !== undefined && <span class="ledger__price" {...fields.at('costs')}>{site.money(costs, locale)}</span>}
-                {typeof takes === 'number' && <span class="ledger__takes label" {...fields.at('takes')}>{length(takes)}</span>}
-              </div>
-            </li>
-          );
-        })
-      }
-    </ul>
+    {
+      runs.map((run) => (
+        <Fragment>
+          {/* A category's title is that entry's words, and a tap opens it; a select's label is the repository's, fixed. */}
+          {run.heading && (
+            <GroupTitle
+              class="ledger__group label"
+              id={run.heading.entry ? rowId(run.heading.entry) || undefined : undefined}
+              {...run.heading.at}
+              {...(run.heading.entry?.fields.lang('title') ?? {})}
+              data-jtk-fixed={run.heading.fixed ? true : undefined}
+            >
+              {run.heading.text}
+            </GroupTitle>
+          )}
+          <ul class="ledger__rows" data-measure={measureOf(surface)}>
+            {
+              run.entries.map((entry) => {
+                const { fields } = entry;
+                const photo = fields.picture('photo');
+                const takes = fields.value('takes');
+                const costs = fields.value('costs');
+                return (
+                  <li class="ledger__row" id={rowId(entry) || undefined}>
+                    {photo.src && (
+                      <Shot name={photo.src} alt={photo.alt} lang={photo.lang} path={photo['data-jtk-path']} focus={photo.focus} ratio="4 / 3" class="ledger__shot" width={480} sizes="(min-width: 60rem) 11rem, 30vw" />
+                    )}
+                    <div class="ledger__words">
+                      {fields.text('title') && <RowTitle class="ledger__title" {...{ ...fields.at('title'), ...fields.lang('title') }}>{fields.text('title')}</RowTitle>}
+                      {fields.text('about') && <p class="ledger__about" {...{ ...fields.at('about'), ...fields.lang('about') }}>{fields.text('about')}</p>}
+                    </div>
+                    <div class="ledger__terms">
+                      {costs !== undefined && <span class="ledger__price" {...fields.at('costs')}>{site.money(costs, locale)}</span>}
+                      {typeof takes === 'number' && <span class="ledger__takes label" {...fields.at('takes')}>{length(takes)}</span>}
+                    </div>
+                  </li>
+                );
+              })
+            }
+          </ul>
+        </Fragment>
+      ))
+    }
 
     {
       block.text('more_label') && (
@@ -103,6 +143,21 @@ const RowTitle = block.text('title') ? 'h3' : 'h2';
     padding: 0;
     list-style: none;
     border-block-start: 1px solid var(--line);
+  }
+
+  /* A group's name over its rows: labelled, not said — the rows are what is read. */
+  .ledger__group {
+    margin-block: clamp(2rem, calc(var(--screen) * 0.05), 3rem) 0.9rem;
+    scroll-margin-block-start: 6rem;
+  }
+
+  .ledger__group:first-of-type {
+    margin-block-start: 0;
+  }
+
+  /* The services of no group, after the last group's: apart from it, under no heading. */
+  .ledger__rows + .ledger__rows {
+    margin-block-start: clamp(2rem, calc(var(--screen) * 0.05), 3rem);
   }
 
   .ledger__row {

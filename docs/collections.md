@@ -308,6 +308,17 @@ panel the way they add a post. Four patterns, by name — use these, not a
 | **tree** | on `category`, `parent: ref { to: ['categories'] }` — one reference into its own collection | a category's page shows the trail of its parents above the title and its children below |
 | **tags** (many-to-many) | a `tags` collection, and `tags: ref { to: ['tags'], many: true }` — one reference to many, the shape the diary's `does` has | each tag on a post links to the tag's page; the tag's page lists its posts |
 
+A category with no page of its own — `route: 'none'` and `shown_on:
+['/services#group-{slug}']`, as the example's price list has its groups — is
+annotated where its heading is drawn, and nowhere else. So a section of yours
+that draws the grouped list draws the headings too: `site.groupsOf(name,
+entries, locale)` gives the runs in the categories' order, each `heading` with
+its words, its annotation (`at`) and its `entry`, whose anchor is the heading's
+`id` (`group-<slug>`); the services of no group come last, under none. The
+example's `ServicesList.astro` does it in every look. A list that names a
+category and draws no heading for it fails the build: `JTK_E_UNANNOTATED_FIELD
+… categories "<slug>" has no page of its own`.
+
 ```ts
 // The category pattern, whole — a salon whose owner adds categories herself.
 BLOCKS.push(
