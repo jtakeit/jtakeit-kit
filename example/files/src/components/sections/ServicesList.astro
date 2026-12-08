@@ -22,7 +22,9 @@
  * category has no page of its own, so the heading is where a tap opens it,
  * and a price list that named a category and drew no heading was refused by
  * the platform's build (JTK_E_UNANNOTATED_FIELD, «Atelier Lumen» on staging,
- * 8 December 2026). `limit` counts rows in that order.
+ * 8 December 2026). `limit` counts rows in that order. A category no row
+ * here is under — none of its services yet — stands at its anchor all the
+ * same, annotated and hidden: the build asks for it there, empty or not.
  *
  * The collection's fields are the salon kit's names, `takes` and `costs`, so
  * `jtk add booking` keeps these entries as the diary's price list.
@@ -58,6 +60,18 @@ const runs = (site.groupsOf('services', all, locale) ?? [{ entries: all }]).flat
   return entries.length > 0 ? [{ ...run, entries }] : [];
 });
 const grouped = runs.some((run) => run.heading !== undefined);
+// The categories this list draws no heading for — none of its services names
+// one yet, or `limit` cut theirs — each still at its anchor (`#group-<slug>`),
+// annotated as that entry's and hidden: the platform's build asks every shown
+// category to be annotated where its collection says it is shown, an empty
+// one too, and a heading over no rows is nothing to read.
+const groupBy = (() => {
+  const services = site.collection('services');
+  const field = services?.fields.find((one) => one.key === services.group);
+  return field?.kind === 'ref' && field.many !== true && typeof field.ref === 'string' && site.collection(field.ref) !== undefined ? field.ref : undefined;
+})();
+const headedIds = new Set(runs.map((run) => run.heading?.entry?.id));
+const unheaded = groupBy === undefined ? [] : site.entries(groupBy, { locale }).filter((one) => one.id !== '' && !headedIds.has(one.id));
 
 /** A length as the booking form says it (src/lib/length.ts). */
 const length = (minutes: number): string => lengthOf(minutes, locale);
@@ -126,6 +140,9 @@ const RowTitle = grouped ? (GroupTitle === 'h3' ? 'h4' : 'h3') : GroupTitle;
         </Fragment>
       ))
     }
+
+    {/* A category no row is under: its anchor and its annotation, nothing drawn. */}
+    {unheaded.map((one) => <span hidden id={rowId(one) || undefined} {...(one.fields.tappable('title') ? one.elsewhere.fields.at('title') : {})} />)}
 
     {
       block.text('more_label') && (

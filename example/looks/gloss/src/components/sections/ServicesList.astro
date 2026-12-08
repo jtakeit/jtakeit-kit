@@ -100,6 +100,18 @@ const headingAt = (heading: Heading | undefined) =>
         id: heading.entry ? rowId(heading.entry) || undefined : undefined,
         'data-jtk-fixed': heading.fixed ? true : undefined,
       };
+// The categories this list draws no heading for — none of its services names
+// one yet, or `limit` cut theirs — each still at its anchor (`#group-<slug>`),
+// annotated as that entry's and hidden: the platform's build asks every shown
+// category to be annotated where its collection says it is shown, an empty
+// one too, and a heading over no rows is nothing to read.
+const groupBy = (() => {
+  const services = site.collection('services');
+  const field = services?.fields.find((one) => one.key === services.group);
+  return field?.kind === 'ref' && field.many !== true && typeof field.ref === 'string' && site.collection(field.ref) !== undefined ? field.ref : undefined;
+})();
+const headedIds = new Set(runs.map((run) => run.heading?.entry?.id));
+const unheaded = groupBy === undefined ? [] : site.entries(groupBy, { locale }).filter((one) => one.id !== '' && !headedIds.has(one.id));
 type Entry = (typeof shown)[number];
 const cardsOf = (list: Entry[]) => {
   const out: { title: string; options: boolean; entries: Entry[] }[] = [];
@@ -183,6 +195,8 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
       )
     }
     {alone && <p class="menu__alone label" data-reveal="float" {...headingAt(alone)}>{alone.text}</p>}
+    {/* A category no row is under: its anchor and its annotation, nothing drawn. */}
+    {unheaded.map((one) => <span hidden id={rowId(one) || undefined} {...(one.fields.tappable('title') ? one.elsewhere.fields.at('title') : {})} />)}
 
     <div class="menu__rail" id="services-rail" data-rail data-reveal="float">
     <ul class="menu__cards" data-rail-track>

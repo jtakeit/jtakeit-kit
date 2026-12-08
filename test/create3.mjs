@@ -149,7 +149,11 @@ function tidy(site, said) {
  * service, the rest in none. A category has no page of its own, so its title
  * is annotated where the price list draws it — /services, or a booking page
  * itself — at its anchor (`#group-<slug>`), in every language, with the
- * services of no group after it.
+ * services of no group after it. And a second category no service names
+ * yet — the owner added it and has not filed anything under it: shown all
+ * the same, so annotated at its anchor too, hidden, with nothing drawn (the
+ * platform's lint asks for every shown category on the page its `shown_on`
+ * names, an empty one as well).
  * The salon kit's example on 0.24.0 drew no heading, and the first category a
  * service named failed the platform's build (JTK_E_UNANNOTATED_FIELD,
  * «Atelier Lumen» on staging, 8 December 2026). A copy, its node_modules
@@ -171,6 +175,12 @@ function withGroups(site, said) {
   mkdirSync(join(copy, 'jtk/entries/categories'), { recursive: true });
   put('jtk/entries/categories/haare.json', { id, collection: 'categories', slug: 'haare', rank: 'a0', visible: true, fields: { title: titleIn(original) } });
   for (const locale of others) put(`jtk/entries/categories/haare.${locale}.json`, { of: id, locale, fields: { title: titleIn(locale) } });
+  // The empty one: after the first in the categories' order, named by no service.
+  const emptyTitles = { de: 'Nägel', en: 'Nails' };
+  const emptyIn = (locale) => emptyTitles[locale.slice(0, 2)] ?? emptyTitles.en;
+  const emptyId = '01a25700-0000-7000-8000-00000000ca7f';
+  put('jtk/entries/categories/naegel.json', { id: emptyId, collection: 'categories', slug: 'naegel', rank: 'a1', visible: true, fields: { title: emptyIn(original) } });
+  for (const locale of others) put(`jtk/entries/categories/naegel.${locale}.json`, { of: emptyId, locale, fields: { title: emptyIn(locale) } });
   const services = readdirSync(join(copy, 'jtk/entries/services'))
     .filter((file) => /^[^.]+\.json$/.test(file))
     .map((file) => json(copy, `jtk/entries/services/${file}`))
@@ -197,6 +207,10 @@ function withGroups(site, said) {
     if (!heading.includes(`data-jtk-path="entry:${id}:title"`)) fail(`${said}: ${at} draws no heading for the group «${titleIn(locale)}» at #group-haare, annotated entry:${id}:title`);
     const [headed, row, other] = [html.indexOf(heading), html.indexOf(`id="services-${first.slug}"`), html.indexOf(`id="services-${loose.slug}"`)];
     if (!(headed < row && row < other)) fail(`${said}: ${at} does not draw the grouped service under its heading and the services of no group after it`);
+    // The empty category: at its anchor, annotated as that entry's title, hidden and with nothing in it — no heading over no rows.
+    const anchor = /<([a-z][a-z0-9]*)[^>]*\sid="group-naegel"[^>]*>([\s\S]*?)<\/\1>/.exec(html);
+    if (anchor === null || !anchor[0].includes(`data-jtk-path="entry:${emptyId}:title"`)) fail(`${said}: ${at} has no anchor #group-naegel annotated entry:${emptyId}:title for the category no service names («${emptyIn(locale)}»)`);
+    if (!/^<[a-z][a-z0-9]*\s(?:[^>]*\s)?hidden[\s=>]/.test(anchor[0]) || anchor[2].trim() !== '') fail(`${said}: ${at} draws the category no service names, where it is only to be at its anchor: ${anchor[0]}`);
   }
   tidy(copy, said);
 }

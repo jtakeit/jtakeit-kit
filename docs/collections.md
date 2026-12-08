@@ -317,7 +317,11 @@ its words, its annotation (`at`) and its `entry`, whose anchor is the heading's
 `id` (`group-<slug>`); the services of no group come last, under none. The
 example's `ServicesList.astro` does it in every look. A list that names a
 category and draws no heading for it fails the build: `JTK_E_UNANNOTATED_FIELD
-… categories "<slug>" has no page of its own`.
+… categories "<slug>" has no page of its own`. `groupsOf` leaves out a group
+with no entries, and a category the owner has added and no service names yet is
+still shown — so it stands at its anchor, annotated and hidden, with nothing to
+read: `<span hidden id="group-<slug>" data-jtk-path="entry:<id>:title"></span>`
+(the example draws one for each category it has no heading for).
 
 ```ts
 // The category pattern, whole — a salon whose owner adds categories herself.
