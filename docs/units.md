@@ -95,7 +95,13 @@ as `jtkit apply` (`@jtakeit/kit/kits`, `kitIn3`), and mapped onto the example:
   draws them. For any other kind the team stays as it is.
 - **The hours.** The shared `hours` rows become the diary's `settings.hours` —
   the same shape, the same `_key`s — and the footer and the form's card read them
-  there, so the site never types its hours twice. The note stays shared.
+  there, so the site never types its hours twice. The note stays shared. The
+  example's own hours (Monday to Friday 09:00–18:00, Saturday 09:00–14:00) are
+  no business's: they are taken out and the diary is laid with none — a kit's
+  settings carry no zone and no hours — so the platform's readiness asks for
+  the business's, and the form offers no time until they are written. On the
+  booking page (`--kind booking-page`) the diary books on the example's hours
+  and zone until the business's own are written, as its page says.
 - **The button.** The header's button leads to the page the diary books on, the
   services' page, where the template's booking form is.
 - **What the kit asks** is printed: ask, never make up. Paid online or on the
@@ -103,7 +109,8 @@ as `jtkit apply` (`@jtakeit/kit/kits`, `kitIn3`), and mapped onto the example:
 
 Every element the kit adds to `blocks.ts` carries a line saying so;
 `remove booking` takes those, puts the example's service and team back, moves the
-hours back into the shared text, and leaves the price list.
+diary's hours back into the shared text — none where it has none — and leaves
+the price list.
 
 ## `add shop`
 

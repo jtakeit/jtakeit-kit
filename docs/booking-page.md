@@ -146,7 +146,7 @@ jtk/pages/imprint.json                  the imprint (+ translation)
 jtk/shared.json                         contacts, header (three anchors and «Book a time»), footer (+ translation)
 jtk/entries/services/<slug>.json        the price list, shown on the page (shown_on /#services-{slug})
 jtk/entries/masters/alex-muster.json    the one who does every service
-jtk/modules/bookings.json               the diary: the salon kit's settings, page "/", the hours
+jtk/modules/bookings.json               the diary: the salon kit's settings, page "/", the example's hours and zone until the business's
 jtk/schema.json                         written from src/content/blocks.ts
 src/content/blocks.ts                   the declaration: the example's types, the kit's, MODULES.bookings
 src/components/sections/                Hero, ServicesList, GallerySection, Contact (the gloss look's), Intro
