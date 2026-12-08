@@ -244,3 +244,35 @@ test('#contact is the band that says where to find the business, on a booking pa
   assert.equal(contactBand(home.blocks.map((one) => block(one.type, one)), 0), at, 'the laid page\'s #contact is its «where to find us»');
   assert.match(text('probe-contact', 'src/components/sections/Contact.astro'), /id=\{contact \? 'contact' : undefined\}/);
 });
+
+// A Ukrainian salon's booking page: «Imprint · Commercial register: CHE-000.000.000 — an example…» in English
+// («atmosfera_beauty_studio2020» on staging, 8 December 2026).
+test('the imprint is named in the page\'s language, and the Swiss example is no other language\'s', async () => {
+  const { IMPRINT, imprintName } = await import('../lib/units/bookingPage.mjs');
+  assert.deepEqual(['uk', 'de-CH', 'pt-BR', 'ja'].map(imprintName), ['Відомості про власника', 'Impressum', 'Informação legal', 'Imprint']);
+  assert.equal(Object.keys(IMPRINT).length, 9);
+  const uk = create('probe-imprint-uk', '--kind', 'booking-page', '--name', 'Atmosfera', '--locale', 'uk');
+  assert.equal(uk.status, 0, uk.stderr);
+  const page = json('probe-imprint-uk', 'jtk/pages/imprint.json');
+  assert.equal(page.name, 'Відомості про власника');
+  assert.equal(page.seo.title, 'Відомості про власника');
+  const block = page.blocks.find((one) => one.type === 'imprint');
+  assert.equal(block.title, 'Відомості про власника');
+  assert.equal(block.body, undefined, 'no Swiss register lines on a Ukrainian page');
+  // The example's own languages keep it, to fill in.
+  const de = create('probe-imprint-de', '--kind', 'booking-page', '--name', 'Probe', '--locale', 'de-CH');
+  assert.equal(de.status, 0, de.stderr);
+  assert.match(json('probe-imprint-de', 'jtk/pages/imprint.json').blocks.find((one) => one.type === 'imprint').body, /CHE-000\.000\.000/);
+});
+
+// A dark palette's imprint and privacy page: the foot's glass card with the address and the hours was light
+// porcelain under the palette's light words — `[data-ground='dark']` on <html> lost to `html:root`
+// («atmosfera_beauty_studio2020» on staging, 8 December 2026).
+test('a page that says it is dark draws its glass dark, on <html> too', () => {
+  for (const file of ['example/looks/gloss/src/styles/tokens.css', 'example/files/src/styles/tokens.css']) {
+    const css = readFileSync(join(ROOT, file), 'utf8');
+    const root = css.indexOf('html:root {');
+    const dark = css.search(/html\[data-ground='dark'\],\s*\[data-ground='dark'\] \{[^}]*--glass-fill:/);
+    assert.ok(root !== -1 && dark > root, `${file}: html[data-ground='dark'] is as specific as html:root and comes after it`);
+  }
+});
