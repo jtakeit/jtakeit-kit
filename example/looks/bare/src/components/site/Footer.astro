@@ -55,9 +55,16 @@ const nameOfLink = (url: string): string => {
   }
 };
 const imprint = site.page('/imprint', locale);
+// Each link names the page it opens as its source (`data-jtk-from`,
+// `page:<id>:blocks[…]`): a tap on it opens that page's words. Its label is
+// the page's name or the kit's word for it, and the page's own heading,
+// written the same («Impressum»), was otherwise found drawn here with nothing
+// answering a tap (JTK_W_DRAWN_UNTAPPABLE, «Atelier Lumen» on staging, 8
+// December 2026) — the heading itself is annotated where the page draws it.
+const sourceOf = (page: ReturnType<typeof site.page>) => page.elsewhere.blocks[0]?.from() ?? {};
 const legal = [
-  { href: under(withLocale(locale, '/privacy')), label: copyFor(locale).PRIVACY.title },
-  ...(imprint.file !== undefined || imprint.blocks.length > 0 ? [{ href: under(withLocale(locale, '/imprint')), label: imprint.name || W.imprint }] : []),
+  { href: under(withLocale(locale, '/privacy')), label: copyFor(locale).PRIVACY.title, from: sourceOf(site.page('/privacy', locale)) },
+  ...(imprint.file !== undefined || imprint.blocks.length > 0 ? [{ href: under(withLocale(locale, '/imprint')), label: imprint.name || W.imprint, from: sourceOf(imprint) }] : []),
 ];
 const tagline = footer.text('tagline');
 ---
@@ -126,7 +133,7 @@ const tagline = footer.text('tagline');
     <div class="site-footer__base">
       <span><span data-jtk-fixed>© {YEAR}</span> <span {...facts.at('name')}>{name}</span></span>
       <nav class="site-footer__legal" aria-label={W.legal} lang={wordsLang} data-jtk-fixed>
-        {legal.map((one) => <a href={one.href}>{one.label}</a>)}
+        {legal.map((one) => <a href={one.href} {...one.from}>{one.label}</a>)}
       </nav>
     </div>
   </div>
