@@ -56,6 +56,41 @@ const WORDS: Record<string, FrameWords> = {
     built: 'Fatto con', imprint: 'Colophon', all: 'Tutto', post: 'Apri questo post su Instagram',
     days: { monday: 'Lunedì', tuesday: 'Martedì', wednesday: 'Mercoledì', thursday: 'Giovedì', friday: 'Venerdì', saturday: 'Sabato', sunday: 'Domenica' },
   },
+  // The platform's other languages — a booking page is made in any of its
+  // nine: a Ukrainian salon's page said «Opening hours», «Monday – Friday»
+  // and «Sunday Closed» in English («atmosfera_beauty_studio2020» on
+  // staging, 8 December 2026). The words are the panel's own for the same
+  // places (its teaser's), so the page and the panel say one thing.
+  es: {
+    menu: 'Menú', close: 'Cerrar', language: 'Idioma', home: 'Inicio', navigation: 'Principal', address: 'Dirección', hours: 'Horario', write: 'Contacto',
+    directions: 'Cómo llegar', closed: 'Cerrado', openNow: 'Abierto ahora', closedNow: 'Cerrado ahora', follow: 'Seguir', legal: 'Legal',
+    built: 'Hecho con', imprint: 'Aviso legal', all: 'Todo', post: 'Abrir esta publicación en Instagram',
+    days: { monday: 'Lunes', tuesday: 'Martes', wednesday: 'Miércoles', thursday: 'Jueves', friday: 'Viernes', saturday: 'Sábado', sunday: 'Domingo' },
+  },
+  pt: {
+    menu: 'Menu', close: 'Fechar', language: 'Idioma', home: 'Início', navigation: 'Principal', address: 'Morada', hours: 'Horário', write: 'Contacto',
+    directions: 'Direções', closed: 'Fechado', openNow: 'Aberto agora', closedNow: 'Fechado agora', follow: 'Seguir', legal: 'Informação legal',
+    built: 'Feito com', imprint: 'Ficha técnica', all: 'Tudo', post: 'Abrir esta publicação no Instagram',
+    days: { monday: 'Segunda-feira', tuesday: 'Terça-feira', wednesday: 'Quarta-feira', thursday: 'Quinta-feira', friday: 'Sexta-feira', saturday: 'Sábado', sunday: 'Domingo' },
+  },
+  ru: {
+    menu: 'Меню', close: 'Закрыть', language: 'Язык', home: 'Главная', navigation: 'Главное меню', address: 'Адрес', hours: 'Часы работы', write: 'Связаться',
+    directions: 'Маршрут', closed: 'Закрыто', openNow: 'Сейчас открыто', closedNow: 'Сейчас закрыто', follow: 'Подписаться', legal: 'Правовая информация',
+    built: 'Сделано на', imprint: 'Выходные данные', all: 'Все', post: 'Открыть этот пост в Instagram',
+    days: { monday: 'Понедельник', tuesday: 'Вторник', wednesday: 'Среда', thursday: 'Четверг', friday: 'Пятница', saturday: 'Суббота', sunday: 'Воскресенье' },
+  },
+  pl: {
+    menu: 'Menu', close: 'Zamknij', language: 'Język', home: 'Strona główna', navigation: 'Główna', address: 'Adres', hours: 'Godziny otwarcia', write: 'Kontakt',
+    directions: 'Dojazd', closed: 'Zamknięte', openNow: 'Teraz otwarte', closedNow: 'Teraz zamknięte', follow: 'Obserwuj', legal: 'Informacje prawne',
+    built: 'Zbudowano na', imprint: 'Nota prawna', all: 'Wszystko', post: 'Otwórz ten post na Instagramie',
+    days: { monday: 'Poniedziałek', tuesday: 'Wtorek', wednesday: 'Środa', thursday: 'Czwartek', friday: 'Piątek', saturday: 'Sobota', sunday: 'Niedziela' },
+  },
+  uk: {
+    menu: 'Меню', close: 'Закрити', language: 'Мова', home: 'Головна', navigation: 'Головне меню', address: 'Адреса', hours: 'Години роботи', write: 'Зв’язатися',
+    directions: 'Маршрут', closed: 'Зачинено', openNow: 'Зараз відчинено', closedNow: 'Зараз зачинено', follow: 'Стежити', legal: 'Правова інформація',
+    built: 'Зроблено на', imprint: 'Вихідні дані', all: 'Усі', post: 'Відкрити цей пост в Instagram',
+    days: { monday: 'Понеділок', tuesday: 'Вівторок', wednesday: 'Середа', thursday: 'Четвер', friday: 'Пʼятниця', saturday: 'Субота', sunday: 'Неділя' },
+  },
 };
 
 /** The frame's words in a language — `de-CH` reads German's — and English's where there are none. */

@@ -609,7 +609,8 @@
           "es": "Nacional",
           "it": "Nazionale",
           "pt": "Nacional",
-          "fr": "National"
+          "fr": "National",
+          "pl": "Krajowa"
         },
         "countries": []
       }
@@ -626,7 +627,8 @@
           "es": "Correo",
           "it": "Posta",
           "pt": "Correio",
-          "fr": "Poste"
+          "fr": "Poste",
+          "pl": "Poczta"
         }
       },
       {
@@ -640,7 +642,8 @@
           "es": "Recogida en tienda",
           "it": "Ritiro in sede",
           "pt": "Recolha no local",
-          "fr": "Retrait sur place"
+          "fr": "Retrait sur place",
+          "pl": "Odbiór osobisty"
         },
         "pickup": true
       }

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { lint, CODES, placeOf, pricePaths } from '../lib/lint.mjs';
+import { lint, CODES, placeOf, pricePaths, unclaimedText } from '../lib/lint.mjs';
 import { LOCAL } from '../lib/codes.mjs';
 
 const HOME = '0193a5c2-7f4e-7c1a-9b2e-5d1f0c3a8e21';
@@ -181,6 +181,20 @@ test('a shared field the whole site annotates nowhere — a phone is no tap targ
   }
   const out = await lint({ root });
   assert.deepEqual(said(out), [`${CODES.SHARED_NOT_RENDERED} shared:blocks[contacts].name is on no page — a shared field nothing renders is a control that edits nothing`]);
+});
+
+test('E2 reads a page as the platform\'s walk does: a script, a style and a comment passed over whole, whatever they hold', () => {
+  // The footer's hours script compares with `<`: read a tag at a time, it opened a tag that swallowed
+  // </script>, and the footer after it — «Impressum» on the imprint page — was never looked at
+  // («Atelier Lumen» on staging, 8 December 2026: the platform warned, the kit did not).
+  const page = [
+    '<html><head><title>Impressum</title><script>if (a<b) x = "</p>";</script></head><body>',
+    '<h1 data-jtk-path="blocks[impr0001].title">Impressum</h1>',
+    '<script>for (let i=0;i<n;i++) go(i>2);</script><style>a > b { color: red }</style><!-- a <b> comment -->',
+    '<footer><nav data-jtk-fixed><a href="/imprint">Impressum</a><a href="/privacy" data-jtk-from="page:0193a5c2-7f4e-7c1a-9b2e-5d1f0c3a8e21:blocks[priv0001]">Datenschutz</a></nav></footer>',
+    '</body></html>',
+  ].join('');
+  assert.equal(unclaimedText(page).trim(), 'Impressum');
 });
 
 test('wiki/111 §3.3 as the platform\'s lint has it: E1 and E2 are advice, E3 refuses a source nothing has', async () => {

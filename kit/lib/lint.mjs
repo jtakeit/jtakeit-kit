@@ -465,9 +465,21 @@ export async function lint(options = {}) {
  * textarea and title, outside an element `hidden` or `aria-hidden="true"`,
  * with no ancestor carrying `data-jtk-path` or `data-jtk-from` — under
  * `data-jtk-fixed` it still counts — entities read, spaces collapsed.
+ *
+ * An element whose content is not markup — a script, a style — and a
+ * comment are passed over to their end, as the platform's walk does (`RAW`,
+ * backend/api/sitebuild/annotation-lint.mjs): read a tag at a time, a `<` in
+ * an inline script (the footer's hours: `n<e`) opened a tag that swallowed
+ * `</script>`, everything after it was read as inside the script, and the
+ * kit said nothing of the footer the platform warned about — «Impressum»
+ * drawn on the imprint page with no tap (JTK_W_DRAWN_UNTAPPABLE, «Atelier
+ * Lumen» on staging, 8 December 2026).
  */
 export function unclaimedText(html) {
   const OPAQUE = new Set(['head', 'script', 'style', 'template', 'noscript', 'textarea', 'title']);
+  // Whose content is text, not markup: passed over whole, to its closing tag.
+  const RAW = new Set(['script', 'style', 'textarea', 'title']);
+  const lower = html.toLowerCase();
   const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
   const stack = [];
   let skipping = null;
@@ -478,6 +490,12 @@ export function unclaimedText(html) {
     const text = html.slice(at, open === -1 ? html.length : open);
     if (skipping === null && !stack.some((frame) => frame.claimed || frame.hidden)) out += ` ${text}`;
     if (open === -1) break;
+    // A comment to its end, whatever it holds.
+    if (html.startsWith('<!--', open)) {
+      const end = html.indexOf('-->', open + 4);
+      at = end === -1 ? html.length : end + 3;
+      continue;
+    }
     const close = html.indexOf('>', open);
     if (close === -1) break;
     const tag = html.slice(open + 1, close);
@@ -495,6 +513,11 @@ export function unclaimedText(html) {
       continue;
     }
     const name = tag.split(/[\s/>]/)[0].toLowerCase();
+    if (RAW.has(name)) {
+      const end = lower.indexOf(`</${name}`, at);
+      at = end === -1 ? html.length : end;
+      continue;
+    }
     if (skipping !== null) continue;
     if (OPAQUE.has(name)) {
       skipping = name;

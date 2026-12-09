@@ -49,7 +49,7 @@
 //
 // The kit is this checkout's, packed, as the smoke test installs it.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { adviceOf, varyContent } from './variants.mjs';
@@ -141,6 +141,99 @@ function tidy(site, said) {
       last = n;
     }
   }
+}
+
+/**
+ * The price list under its groups (wiki/126): a category the owner adds in
+ * the panel — titled in every language the site has — named by the first
+ * service, the rest in none. A category has no page of its own, so its title
+ * is annotated where the price list draws it — /services, or a booking page
+ * itself — at its anchor (`#group-<slug>`), in every language, with the
+ * services of no group after it. And a second category no service names
+ * yet — the owner added it and has not filed anything under it: shown all
+ * the same, so annotated at its anchor too, hidden, with nothing drawn (the
+ * platform's lint asks for every shown category on the page its `shown_on`
+ * names, an empty one as well).
+ * `listing`: the page the services are shown on has no sections, so the
+ * template's own listing (`[...listing].astro`) draws them — the same
+ * headings, anchors and hidden anchor asked of it.
+ * The salon kit's example on 0.24.0 drew no heading, and the first category a
+ * service named failed the platform's build (JTK_E_UNANNOTATED_FIELD,
+ * «Atelier Lumen» on staging, 8 December 2026). A copy, its node_modules
+ * borrowed: built, judged, linted with no advice the site had not earned
+ * without the group, and tidy.
+ */
+function withGroups(site, said, { listing = false } = {}) {
+  const copy = `${site}-groups${listing ? '-listing' : ''}`;
+  rmSync(copy, { recursive: true, force: true });
+  cpSync(site, copy, { recursive: true, filter: (from) => !/[\\/](node_modules|dist|\.git)$/.test(from) });
+  symlinkSync(join(site, 'node_modules'), join(copy, 'node_modules'));
+  const put = (file, value) => writeFileSync(join(copy, file), `${JSON.stringify(value, null, 2)}\n`);
+  const schema = json(copy, 'jtk/schema.json');
+  const original = schema.locale;
+  const others = schema.locales ?? [];
+  const titles = { de: 'Haare', en: 'Hair' };
+  const titleIn = (locale) => titles[locale.slice(0, 2)] ?? titles.en;
+  const id = '01a25700-0000-7000-8000-00000000ca7e';
+  mkdirSync(join(copy, 'jtk/entries/categories'), { recursive: true });
+  put('jtk/entries/categories/haare.json', { id, collection: 'categories', slug: 'haare', rank: 'a0', visible: true, fields: { title: titleIn(original) } });
+  for (const locale of others) put(`jtk/entries/categories/haare.${locale}.json`, { of: id, locale, fields: { title: titleIn(locale) } });
+  // The empty one: after the first in the categories' order, named by no service.
+  const emptyTitles = { de: 'Nägel', en: 'Nails' };
+  const emptyIn = (locale) => emptyTitles[locale.slice(0, 2)] ?? emptyTitles.en;
+  const emptyId = '01a25700-0000-7000-8000-00000000ca7f';
+  put('jtk/entries/categories/naegel.json', { id: emptyId, collection: 'categories', slug: 'naegel', rank: 'a1', visible: true, fields: { title: emptyIn(original) } });
+  for (const locale of others) put(`jtk/entries/categories/naegel.${locale}.json`, { of: emptyId, locale, fields: { title: emptyIn(locale) } });
+  const services = readdirSync(join(copy, 'jtk/entries/services'))
+    .filter((file) => /^[^.]+\.json$/.test(file))
+    .map((file) => json(copy, `jtk/entries/services/${file}`))
+    .sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0));
+  if (services.length < 2) fail(`${said}: the price list has not two services to group one of`);
+  const [first, loose] = services;
+  put(`jtk/entries/services/${first.slug}.json`, { ...first, fields: { ...first.fields, category: id } });
+  if (listing) {
+    // No sections on the page the services are shown on, in any language: the template's listing draws it.
+    const shownAt = (schema.collections.find((one) => one.name === 'services')?.shown_on?.[0] ?? '').split('#')[0];
+    for (const file of readdirSync(join(copy, 'jtk/pages')).filter((one) => one.endsWith('.json'))) {
+      const page = json(copy, `jtk/pages/${file}`);
+      const path = page.path ?? json(copy, `jtk/pages/${file.replace(/\.[^.]+\.json$/, '.json')}`).path;
+      if (path === shownAt) put(`jtk/pages/${file}`, { ...page, blocks: [] });
+    }
+  }
+
+  const built = spawnSync('npm', ['run', 'build'], { cwd: copy, encoding: 'utf8', env: { ...process.env, SITE_URL: 'https://probe.example/' } });
+  if (built.status !== 0) fail(`${said}: does not build:\n${built.stdout}\n${built.stderr}`);
+  const judgedBy = spawnSync('node', [bin, 'schema', '--root', copy, '--dist', 'dist'], { encoding: 'utf8' });
+  if (judgedBy.status !== 0 || !judgedBy.stdout.includes('the schema and the page agree')) fail(`${said}: jtk schema says\n${judgedBy.stdout}\n${judgedBy.stderr}`);
+  // Linted clean, with no advice the site without a group has not earned already (built by `judged`).
+  const linted = (where) => spawnSync('node', [join(where, 'node_modules/@jtakeit/kit/bin/jtkit.mjs'), 'lint', '--dist', 'dist', '--root', '.'], { cwd: where, encoding: 'utf8' });
+  const adviceIn = (run) => run.stdout.split('\n').filter((line) => /advice|warning/.test(line)).sort().join('\n');
+  const lint = linted(copy);
+  if (lint.status !== 0 || adviceIn(lint) !== adviceIn(linted(site))) fail(`${said}: jtkit lint says\n${lint.stdout}\n${lint.stderr}`);
+  // Where the groups are shown: /services on a site, the page itself on a booking page (`/#group-{slug}`).
+  const shownOn = (schema.collections.find((one) => one.name === 'categories')?.shown_on?.[0] ?? '').split('#')[0].replace(/^\//, '');
+  for (const locale of [original, ...others]) {
+    const at = join('dist', locale === original ? '' : locale.toLowerCase(), shownOn, 'index.html');
+    const html = text(copy, at);
+    const heading = new RegExp(`<([a-z][a-z0-9]*)[^>]*\\sid="group-haare"[^>]*>\\s*${titleIn(locale)}\\s*</\\1>`).exec(html)?.[0] ?? '';
+    if (listing && !heading.startsWith('<h2 class="listing-group"')) fail(`${said}: ${at} is not drawn by the template's listing: ${heading}`);
+    if (!heading.includes(`data-jtk-path="entry:${id}:title"`)) fail(`${said}: ${at} draws no heading for the group «${titleIn(locale)}» at #group-haare, annotated entry:${id}:title`);
+    const [headed, row, other] = [html.indexOf(heading), html.indexOf(`id="services-${first.slug}"`), html.indexOf(`id="services-${loose.slug}"`)];
+    if (!(headed < row && row < other)) fail(`${said}: ${at} does not draw the grouped service under its heading and the services of no group after it`);
+    // A look that draws the groups as chips (gloss) names the services of no group's chip in the page's
+    // language, never «…» (@newlookkyiv's teaser on staging, 8 December 2026).
+    const chips = /<div class="menu__groups[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1];
+    if (chips !== undefined) {
+      const other = { de: 'Weitere', en: 'Other' }[locale.slice(0, 2)] ?? 'Other';
+      const last = [...chips.matchAll(/<button[^>]*>\s*([^<]*?)\s*<\/button>/g)].map((one) => one[1]).at(-1);
+      if (last !== other) fail(`${said}: ${at}'s last chip, the services of no group, says «${last}», not «${other}»`);
+    }
+    // The empty category: at its anchor, annotated as that entry's title, hidden and with nothing in it — no heading over no rows.
+    const anchor = /<([a-z][a-z0-9]*)[^>]*\sid="group-naegel"[^>]*>([\s\S]*?)<\/\1>/.exec(html);
+    if (anchor === null || !anchor[0].includes(`data-jtk-path="entry:${emptyId}:title"`)) fail(`${said}: ${at} has no anchor #group-naegel annotated entry:${emptyId}:title for the category no service names («${emptyIn(locale)}»)`);
+    if (!/^<[a-z][a-z0-9]*\s(?:[^>]*\s)?hidden[\s=>]/.test(anchor[0]) || anchor[2].trim() !== '') fail(`${said}: ${at} draws the category no service names, where it is only to be at its anchor: ${anchor[0]}`);
+  }
+  tidy(copy, said);
 }
 
 /** Built, then held to `jtk schema` and `jtkit lint` on its dist/. */
@@ -427,6 +520,15 @@ try {
     // path, where every address it writes must stay inside the site.
     judged(example, packed, 'the example');
     judged(join(dir, 'example-without'), packed, 'the example without the team and the testimonials');
+    withGroups(example, '9 · the example, its price list under a group');
+    withGroups(example, '9 · the example with no sections on /services, the template\'s listing under a group', { listing: true });
+    {
+      // The booking page's price list (the gloss look) under a group too: its groups are shown on the page itself.
+      const page = create('example-page', '--kind', 'booking-page', '--kit', kitFile, '--photos', 'default', '--locale', 'de-CH', '--locales', 'en', '--name', 'Atelier Probe');
+      if (page.status !== 0) fail(`9 · the booking page was not laid out:\n${page.stderr}`);
+      judged(join(dir, 'example-page'), packed, '9 · the booking page');
+      withGroups(join(dir, 'example-page'), '9 · the booking page, its price list under a group');
+    }
     {
       // «Open now» on the business's clock: the zone of its country (CH) in the markup, the script's to read; none
       // known (US), and the hours are shown with nothing claiming open or closed. The hero with no photograph is
@@ -556,6 +658,7 @@ try {
       if (Object.keys(json(bare, 'jtk/design.json').axes ?? {}).length !== 14) fail('12 · the bare look\'s jtk/design.json has not the design\'s axes');
     }
     tidy(bare, '12 · the bare look');
+    withGroups(bare, '12 · the bare look, its price list under a group');
     {
       const de = text(bare, 'dist/index.html');
       if (!de.includes('Gute Arbeit, mit Sorgfalt gemacht.') || !text(bare, 'dist/en/index.html').includes('Good work, done with care.')) fail('12 · the bare look\'s home pages are not in their languages');

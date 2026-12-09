@@ -8,6 +8,7 @@
 //      `remove booking`, each the tree before it; `create --blog --kit salon`
 //      is `create`, `add blog`, `add booking --kit` — one implementation, two
 //      roads; the salon's people are the example's team, the hours the diary's
+//      where they are the business's, and none where they were the example's
 //   3  the languages: on a site in German, English and French, each removal
 //      leaves no translation naming a key the original has not got, and each
 //      addition writes the example's English words and no French ones
@@ -99,6 +100,18 @@ const copy = (from, to) => {
   cpSync(from, target, { recursive: true });
   return target;
 };
+/**
+ * A copy without the example's opening hours: what a site the diary was added
+ * to and taken from again is — the diary never took the example's hours, and
+ * nothing makes them up again.
+ */
+const unhoured = (from, to) => {
+  const target = copy(from, to);
+  const shared = JSON.parse(readFileSync(join(target, 'jtk/shared.json'), 'utf8'));
+  delete shared.blocks.find((one) => one.type === 'hours').rows;
+  writeFileSync(join(target, 'jtk/shared.json'), `${JSON.stringify(shared, null, 2)}\n`);
+  return target;
+};
 
 try {
   // ── 1 · round trips, every section ────────────────────────────────────────
@@ -169,16 +182,34 @@ try {
     const maria = JSON.parse(readFileSync(join(site, 'jtk/entries/masters/maria-muster.json'), 'utf8'));
     if (maria.fields.cover?.src !== placeOf('team-apron').value || maria.fields.role !== 'Handwerk und Beratung') fail(`a person's portrait and role did not come along: ${JSON.stringify(maria.fields)}`);
     if (!existsSync(join(site, 'jtk/entries/services/the-work.json'))) fail('the example\'s price list did not stay');
-    const settings = JSON.parse(readFileSync(join(site, 'jtk/modules/bookings.json'), 'utf8')).settings;
-    const hours = JSON.parse(readFileSync(join(site, 'jtk/shared.json'), 'utf8')).blocks.find((one) => one.type === 'hours');
-    if (!Array.isArray(settings.hours) || settings.hours.length !== 6 || settings.hours[0]._key !== 'hours-mon' || hours.rows !== undefined) fail(`the hours are not the diary's: ${JSON.stringify({ settings: settings.hours, shared: hours })}`);
+    // The example's hours are no business's: taken out of the shared text and
+    // never the diary's, which a kit lays with none, so the platform asks for
+    // the business's («Atelier Lumen» on staging, 8 December 2026).
+    const settingsOf = (where) => JSON.parse(readFileSync(join(where, 'jtk/modules/bookings.json'), 'utf8')).settings;
+    const hoursOf = (where) => JSON.parse(readFileSync(join(where, 'jtk/shared.json'), 'utf8')).blocks.find((one) => one.type === 'hours');
+    if (settingsOf(site).hours !== undefined || hoursOf(site).rows !== undefined || hoursOf(site).note === undefined) fail(`the example's hours are the diary's, or still shared: ${JSON.stringify({ settings: settingsOf(site).hours, shared: hoursOf(site) })}`);
+    if (!run.stdout.includes('no opening hours')) fail(`add booking does not say the diary has no opening hours:\n${run.stdout}`);
     const twice = copy(site, 'booking-twice');
     ok(twice, 'add', 'booking', '--kit', kitFile);
     same(twice, site, 'add booking twice');
     const refused = at(site, 'remove', 'services');
     if (refused.status === 0 || !refused.stderr.includes('bookings reads `services`')) fail(`remove services while bookings reads it was not refused:\n${refused.stderr}`);
+    // Removed, the tree before it — but the example's hours (`unhoured`).
     ok(site, 'remove', 'booking');
-    same(site, base, 'add booking then remove booking');
+    same(site, unhoured(base, 'booking-before'), 'add booking then remove booking');
+
+    // The business's own hours, written before the diary: the diary's then, the same rows.
+    const own = copy(base, 'booking-own-hours');
+    {
+      const shared = JSON.parse(readFileSync(join(own, 'jtk/shared.json'), 'utf8'));
+      const hours = shared.blocks.find((one) => one.type === 'hours');
+      hours.rows = [{ _key: 'h-tue', day: 'tuesday', opens: 600, closes: 1140 }, { _key: 'h-sat', day: 'saturday', opens: 480, closes: 960 }];
+      writeFileSync(join(own, 'jtk/shared.json'), `${JSON.stringify(shared, null, 2)}\n`);
+    }
+    ok(own, 'add', 'booking', '--kit', kitFile);
+    if (JSON.stringify(settingsOf(own).hours) !== '[{"_key":"h-tue","day":"tuesday","opens":600,"closes":1140},{"_key":"h-sat","day":"saturday","opens":480,"closes":960}]' || hoursOf(own).rows !== undefined) fail(`the business's own hours are not the diary's: ${JSON.stringify({ settings: settingsOf(own).hours, shared: hoursOf(own) })}`);
+    ok(own, 'remove', 'booking');
+    if (hoursOf(own).rows?.length !== 2) fail(`remove booking does not put the business's hours back into the shared text: ${JSON.stringify(hoursOf(own))}`);
   }
   {
     // The photographs held to the example's own: a kit picks its trade's set
@@ -427,7 +458,7 @@ try {
     ok(both, 'remove', 'booking');
     if (!/shop: \{ products: 'products' \}/.test(read(both, 'src/content/blocks.ts')) || !existsSync(join(both, 'jtk/modules/shop.json'))) fail('6 · remove booking took the shop out');
     ok(both, 'remove', 'shop');
-    same(both, base, 'add shop, add booking, remove booking, remove shop');
+    same(both, unhoured(base, 'shop-booking-before'), 'add shop, add booking, remove booking, remove shop');
     // A booking kit is no shop's, and a shop's kit is no booking's.
     const refused = at(copy(base, 'booking-with-shop-kit'), 'add', 'booking', '--kit', shopFile);
     if (refused.status === 0 || !refused.stderr.includes('add shop')) fail(`6 · add booking --kit <the shop's kit> was not refused, naming add shop:\n${refused.stderr}`);

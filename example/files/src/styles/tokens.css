@@ -190,6 +190,15 @@ html:root {
 }
 
 /* The glass on a dark ground — a section, or a page, that says it is dark. */
+/*
+ * The page itself says it is dark on <html>, where `html:root` above is as
+ * specific as a bare attribute selector is not: there the light glass won,
+ * and a dark palette's every glass card on the page — the foot's address
+ * and hours on the imprint and the privacy page — was porcelain under the
+ * palette's light words (the owner, «atmosfera_beauty_studio2020» on
+ * staging, 8 December 2026). `html[data-ground]` comes after it and wins.
+ */
+html[data-ground='dark'],
 [data-ground='dark'] {
   --glass-fill:
     linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.05) 62%, rgb(255 255 255 / 0.08)),

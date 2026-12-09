@@ -43,7 +43,11 @@
  * of the referenced collection's entries in that collection's order — a
  * salon's categories the owner adds in the panel. A category's title is that
  * entry's words, so the heading carries its annotation; a select's label is
- * the repository's and is fixed. What has no group comes last, under no heading. The booking form
+ * the repository's and is fixed. A category's heading stands at the category's
+ * anchor too (`#group-<slug>`, its collection's `shown_on`), where a link to
+ * it lands, and a category no entry names yet stands there too, annotated and
+ * hidden — nothing to read, and still shown. What has no group comes last,
+ * under no heading. The booking form
  * is handed the same headings, words and not the stored value (12 October
  * 2026: it was handed `entry.data.group`, a field no catalogue was obliged to
  * have, and the option's raw value where it had).
@@ -107,6 +111,18 @@ const entries: Entry[] = paged ? [] : site.entries(collection.name, { locale });
 // where it is not, which draws exactly the flat list it always was.
 const groups = site.groupsOf(collection.name, entries, locale) ?? [{ entries }];
 const isGrouped = groups.some((one) => one.heading !== undefined);
+// The groups no row here is under — a category the owner added and filed
+// nothing under yet (`groupsOf` leaves an empty group out) — each still at its
+// anchor (`#group-<slug>`), annotated as that entry's and hidden: the
+// platform's build asks every shown category to be annotated where its
+// `shown_on` says, an empty one too, and a heading over no rows is nothing to
+// read (the example's ServicesList does the same).
+const groupBy = (() => {
+  const field = collection.fields.find((one) => one.key === collection.group);
+  return field?.kind === 'ref' && field.many !== true && typeof field.ref === 'string' && site.collection(field.ref) !== undefined ? field.ref : undefined;
+})();
+const headedIds = new Set(groups.map((run) => run.heading?.entry?.id));
+const unheaded = paged || groupBy === undefined ? [] : site.entries(groupBy, { locale }).filter((one) => one.id !== '' && !headedIds.has(one.id));
 // A row's title is a heading under the group's, and the page's second level
 // where there are no groups.
 const RowTitle = isGrouped ? 'h3' : 'h2';
@@ -224,7 +240,7 @@ const sectioned = Sections !== undefined && ownPage !== undefined && ownPage.blo
             {/* A category's title is that entry's, and taps open it; a
                 select's label is the repository's, fixed. */}
             {run.heading && (
-              <h2 class="listing-group" {...run.heading.at} {...(run.heading.entry?.fields.lang('title') ?? {})} data-jtk-fixed={run.heading.fixed ? true : undefined}>{run.heading.text}</h2>
+              <h2 class="listing-group" id={run.heading.entry ? rowId(run.heading.entry) || undefined : undefined} {...run.heading.at} {...(run.heading.entry?.fields.lang('title') ?? {})} data-jtk-fixed={run.heading.fixed ? true : undefined}>{run.heading.text}</h2>
             )}
             <ul class="listing-rows">
               {
@@ -261,6 +277,8 @@ const sectioned = Sections !== undefined && ownPage !== undefined && ownPage.blo
           </Fragment>
         ))
       }
+      {/* A group no row is under: its anchor and its annotation, nothing drawn. */}
+      {unheaded.map((one) => <span hidden id={rowId(one) || undefined} {...(one.fields.tappable('title') ? one.elsewhere.fields.at('title') : {})} />)}
     </section>}
 
     {

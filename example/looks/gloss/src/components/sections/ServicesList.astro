@@ -80,7 +80,45 @@ const bookable = all.filter((entry) => typeof entry.fields.value('takes') === 'n
 // The list under its groups where it has them, a group at a time; a service
 // with options one card, its options on it (jtakeit-core wiki/126).
 const runs = site.groupsOf('services', shown, locale) ?? [{ entries: shown }];
-const grouped = runs.filter((run) => run.heading !== undefined).length > 1;
+// A tab a run where there is a choice — two groups, or a group and the
+// services of none (its tab «Other», below) — and a group alone named over the rail.
+// Either way each category's title is drawn, annotated as that entry's and
+// at its anchor (`#group-<slug>`): a category has no page of its own, and a
+// list that named one and drew its title nowhere was refused by the
+// platform's build (JTK_E_UNANNOTATED_FIELD, «Atelier Lumen» on staging, 8
+// December 2026) — one group and the rest loose drew no tabs at all.
+const grouped = runs.length > 1 && runs.some((run) => run.heading !== undefined);
+// The services of no group are the last chip, named in the page's language —
+// «…» read as nothing a visitor looks for, and a long list's haircuts stood
+// behind it after fifteen named chips (@newlookkyiv's teaser on staging, 8
+// December 2026: 135 services, thirteen under no heading).
+// The design's word, not the owner's: `data-jtk-fixed` on its chip.
+const OTHER: Record<string, string> = { en: 'Other', de: 'Weitere', fr: 'Autres', it: 'Altro', es: 'Otros', pt: 'Outros', pl: 'Inne', uk: 'Інше', ru: 'Другое' };
+const other = OTHER[langOf(locale).slice(0, 2)] ?? OTHER.en;
+const alone = runs.length === 1 ? runs[0].heading : undefined;
+type Heading = NonNullable<(typeof runs)[number]['heading']>;
+/** A heading's annotation, its language, its anchor and whether it is the repository's words. */
+const headingAt = (heading: Heading | undefined) =>
+  heading === undefined
+    ? {}
+    : {
+        ...heading.at,
+        ...(heading.entry?.fields.lang('title') ?? {}),
+        id: heading.entry ? rowId(heading.entry) || undefined : undefined,
+        'data-jtk-fixed': heading.fixed ? true : undefined,
+      };
+// The categories this list draws no heading for — none of its services names
+// one yet, or `limit` cut theirs — each still at its anchor (`#group-<slug>`),
+// annotated as that entry's and hidden: the platform's build asks every shown
+// category to be annotated where its collection says it is shown, an empty
+// one too, and a heading over no rows is nothing to read.
+const groupBy = (() => {
+  const services = site.collection('services');
+  const field = services?.fields.find((one) => one.key === services.group);
+  return field?.kind === 'ref' && field.many !== true && typeof field.ref === 'string' && site.collection(field.ref) !== undefined ? field.ref : undefined;
+})();
+const headedIds = new Set(runs.map((run) => run.heading?.entry?.id));
+const unheaded = groupBy === undefined ? [] : site.entries(groupBy, { locale }).filter((one) => one.id !== '' && !headedIds.has(one.id));
 type Entry = (typeof shown)[number];
 const cardsOf = (list: Entry[]) => {
   const out: { title: string; options: boolean; entries: Entry[] }[] = [];
@@ -156,13 +194,16 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
       grouped && (
         <div class="menu__groups" role="tablist" data-groups data-reveal="float">
           {runs.map((run, at) => (
-            <button type="button" role="tab" class="menu__group" aria-selected={at === 0 ? 'true' : 'false'} data-group={at} {...(run.heading?.at ?? {})}>
-              {run.heading?.text ?? '…'}
+            <button type="button" role="tab" class="menu__group" aria-selected={at === 0 ? 'true' : 'false'} data-group={at} data-jtk-fixed={run.heading === undefined ? true : undefined} {...headingAt(run.heading)}>
+              {run.heading?.text ?? other}
             </button>
           ))}
         </div>
       )
     }
+    {alone && <p class="menu__alone label" data-reveal="float" {...headingAt(alone)}>{alone.text}</p>}
+    {/* A category no row is under: its anchor and its annotation, nothing drawn. */}
+    {unheaded.map((one) => <span hidden id={rowId(one) || undefined} {...(one.fields.tappable('title') ? one.elsewhere.fields.at('title') : {})} />)}
 
     <div class="menu__rail" id="services-rail" data-rail data-reveal="float">
     <ul class="menu__cards" data-rail-track>
@@ -612,6 +653,11 @@ const book = form ? bookingForm({ services: form.services, locale: formLocale })
   .menu__option-price {
     flex: none;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* A group alone: its name over the cards, nothing to choose. */
+  .menu__alone {
+    margin: 0 0 var(--space-4);
   }
 
   /* The groups, a row of chips above the cards: one group at a time. */

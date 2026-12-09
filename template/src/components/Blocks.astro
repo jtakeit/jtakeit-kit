@@ -25,6 +25,7 @@ import { localeOf } from '../lib/locale';
 import { linkTo } from '../lib/under';
 import LeadForm from './LeadForm.astro';
 import { SECTIONS } from '../lib/sections';
+import { contactBand } from '../lib/contact.mjs';
 import design from '../../jtk/design.json';
 
 // The home page of this language, through the door: every block in its
@@ -73,13 +74,13 @@ const arrives = (at: number) => (at === first ? undefined : reveal);
 
 /**
  * The one band that is `#contact`, where a button with no link of its own
- * leads: the first that carries the form, else the last. An id is the
+ * leads: the first that carries the form, else the one that says where to
+ * find the business, else the last (src/lib/contact.mjs). An id is the
  * page's once — both were it on the scaffold's own home page, the form's
  * band and the questions under it, and `#contact` led to whichever a
  * browser picked (the contract-3 rehearsal, 11 November 2026).
  */
-const withForm = PAGE.blocks.findIndex((block, at) => at !== rendered && block.value('form') === true);
-const contactAt = withForm !== -1 ? withForm : PAGE.blocks.length - 1;
+const contactAt = contactBand(PAGE.blocks, rendered);
 ---
 
 {

@@ -147,7 +147,7 @@ test('a kit is checked for its shape, and its settings and entries are the platf
   const [[path, doc]] = kitEntries(kit, 'uk');
   assert.equal(path, '/rates/day');
   assert.deepEqual(doc, { path: '/rates/day', collection: 'services', visible: true, seo: { title: '', description: '' }, blocks: [{ _key: 'kit00001', type: 'tariff', v: 1, title: 'Доба', takes: 1440 }] });
-  assert.equal(kitEntries(kit, 'pl')[0][1].blocks[0].title, 'Day', 'a language the kit has not got reads as English');
+  assert.equal(kitEntries(kit, 'nl')[0][1].blocks[0].title, 'Day', 'a language the kit has not got (Dutch; Polish is one since the shop kit said it) reads as English');
   assert.equal(kitLanguage('de-CH'), 'de');
 
   // A list is the value, not words per language: a master's `does`, a post's tags.
